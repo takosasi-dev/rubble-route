@@ -1,0 +1,9 @@
+# 写し元: knock-chain の .gitattributes(コミット 242bcba)
+* text=auto eol=lf
+*.bat text eol=crlf
+*.cmd text eol=crlf
+*.png binary
+*.ico binary
+*.exe binary
+*.ttf binary
+*.wav binary

@@ -1,0 +1,20 @@
+# RubbleRoute の色の表(Blender の台本が使う)。ui/kit.gd の PALETTE と同じ値を持つ(共通 §5.2)。変えたら両方を直す。
+# 写し元: knock-chain の art_src/palette.py(コミット 242bcba)。色と項目はこのゲームの物(自分の色と、材料 6 種)。
+PALETTE = {
+    "skin": "#F2C29B",
+    "helmet": "#F4B63C",  # 自分の主の色(安全帽)
+    "shirt": "#2F8F86",
+    "pants": "#3B4A6B",
+    "glove": "#E0703A",
+    "shoe": "#2A2530",
+    "handle": "#9A6A3C",  # ハンマーの柄
+    "hammer": "#7E8A99",  # ハンマーの頭
+    "line": "#1A1420",  # 輪郭
+    "eye": "#1A1420",
+    "dirt": "#9B6B43",  # 材料(仕様書 §9.4)
+    "brick": "#B84A3A",
+    "stone": "#8C8A86",
+    "glass": "#9FD8E8",
+    "metal": "#A9B4C0",
+    "bedrock": "#2B2733",
+}
