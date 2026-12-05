@@ -20,6 +20,15 @@ func setup(data: Dictionary, anim: String, facing: int = 1) -> void:
 	_place()
 
 
+## 動きと向きを変える(同じ動きなら続ける。restart で頭から)。
+func show_anim(anim: String, facing: int, restart: bool = false) -> void:
+	flip_h = facing < 0
+	if restart or animation != anim:
+		play(anim)
+		frame = 0
+	_place()
+
+
 func _on_frame_changed() -> void:
 	frames_seen += 1
 	_place()

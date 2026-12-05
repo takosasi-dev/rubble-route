@@ -17,4 +17,6 @@ PALETTE = {
     "glass": "#9FD8E8",
     "metal": "#A9B4C0",
     "bedrock": "#2B2733",
+    "walker": "#7A4FA0",  # 敵 walker(形だけ。Phase 1)
+    "exit": "#F4D35E",  # 出口の枠
 }

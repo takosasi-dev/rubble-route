@@ -3,9 +3,8 @@
 extends RefCounted
 
 const TITLE := "RubbleRoute"
-const SUBTITLE := "地形破壊横スクロール(仮称)"
-const PHASE0_NOTE := "Phase 0 の試作: 絵とマス目の通り道を確かめる画面です。まだ遊べません"
-const TILE_NOTE := "床のマス(仮の色)は 1 マスずつ ひび → 消える → 戻る を繰り返します"
-const ANIM_LABELS := {"idle": "待機", "run": "走る", "smash": "叩く"}
-const LEFT_SUFFIX := "(左向き)"
+const HUD_HP := "体力 %d / %d"
+const CLEAR := "出口に着いた"
+const DOWN := "倒れた。最初から"
+const STAGE_ERROR := "面を読めない: %s"
 const SHEET_MISSING := "assets/sprites/player.json を読めない"

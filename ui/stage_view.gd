@@ -1,5 +1,5 @@
-# マス目の絵(TileMapLayer)。Phase 0 では色だけの仮のマス(材料 6 種 × 傷の段 2)をコードで組み、1 マスずつ書き換えて読み返せるかを確かめる。
-# マスの正は core(INV-2。Phase 1 から core/grid.gd)。ここは渡された材料を写すだけで、マスの中身を決めない。マスの絵は Phase 5(FR-23)。
+# マス目の絵(TileMapLayer)。色だけの仮のマス(材料 6 種 × 傷の段 2)をコードで組む。マスの絵は Phase 5(FR-23)。
+# マスの正は core/grid.gd(INV-2)。最初に grid_dump() を写し、その後は tile_changed の events を写すだけで、マスの中身を決めない。
 extends TileMapLayer
 
 const Kit := preload("res://ui/kit.gd")
@@ -39,6 +39,22 @@ func show_cell(cell: Vector2i, mat: int, damage: int = 0) -> void:
 		erase_cell(cell)
 	else:
 		set_cell(cell, 0, Vector2i(mat - 1, mini(damage, DAMAGE_ROWS - 1)))
+
+
+## core の grid_dump() で全部を写す(最初に 1 回)。
+func load_dump(dump: Dictionary) -> void:
+	clear()
+	var cells: PackedByteArray = dump["cells"]
+	var w: int = dump["w"]
+	for i in range(0, cells.size(), 2):
+		if cells[i] != 0:
+			show_cell(Vector2i((i / 2) % w, (i / 2) / w), cells[i], cells[i + 1])
+
+
+## core の events のうち tile_changed だけを写す(INV-2: ここからマスを決めない)。
+func apply(e: Dictionary) -> void:
+	if e["type"] == "tile_changed":
+		show_cell(Vector2i(e["x"], e["y"]), e["mat"], e["damage"])
 
 
 ## 写っている材料(空は 0)。

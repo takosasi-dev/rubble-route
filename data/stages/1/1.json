@@ -1,0 +1,5 @@
+{ "version": 1, "id": "1-1", "terrain": "1.png",
+  "player_start": [3, 13], "exit": [116, 13],
+  "enemies": [ { "kind": "walker", "cell": [70, 15] } ],
+  "barrels": [], "gems": [], "checkpoints": [],
+  "grade": { "par_seconds": 240 } }

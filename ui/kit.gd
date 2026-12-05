@@ -19,6 +19,8 @@ const PALETTE := {
 	"glass": "#9FD8E8",
 	"metal": "#A9B4C0",
 	"bedrock": "#2B2733",
+	"walker": "#7A4FA0",
+	"exit": "#F4D35E",
 }
 
 
