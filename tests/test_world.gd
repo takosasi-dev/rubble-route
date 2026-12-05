@@ -46,7 +46,7 @@ func test_stage_1_1_loads_and_reaches_exit() -> bool:
 	if not r["ok"]:
 		return true
 	var st: Dictionary = r["stage"]
-	eq([st["w"], st["h"]], [120, 18], "1-1 の大きさ")
+	eq([st["w"], st["h"]], [260, 18], "1-1 の大きさ(区間 1〜4 と、Phase 2 の区間 5〜11)")
 	var g := Grid.new(st["w"], st["h"])
 	g.data = st["cells"]
 	ok(Reach.reachable(g, st["player_start"], st["exit"]), "§9.8 の 1: 壊せるマスを空にした 1-1 で出口に届く")
@@ -401,4 +401,36 @@ func test_riding_a_falling_chunk_does_not_hurt() -> bool:
 	eq(K.of_type(ev, "chunk_land").size(), 1, "塊は着地した")
 	eq(K.of_type(ev, "hurt").size(), 0, "乗っていた自分は当たらない")
 	eq(w.player.pos.y, 5.0 * B.TILE_PX, "塊と一緒に下りて、着地した塊の上に立つ")
+	return true
+
+
+func test_chunk_safe_columns_push_without_damage() -> bool:
+	# Phase 2 の決定: 区間 2 では塊に当たっても体力が減らない(面の json の chunk_safe_x)。押し出しはする
+	var w := K.world(DROP, Vector2i(11, 8), Vector2i(4, 8), [], 1, {"chunk_safe_x": [[9, 13]]})
+	K.idle(w, 5)
+	w.debug_hit(Vector2i(9, 2), false)
+	var ev := K.idle(w, 300)
+	eq(K.of_type(ev, "hurt").size(), 0, "chunk_safe_x の列では hurt が出ない")
+	eq(w.player.hp, B.PLAYER_HP, "体力はそのまま")
+	ok(not w.collides(w.player.rect()), "押し出されて塊に埋まっていない")
+	return true
+
+
+func test_static_walker_stays() -> bool:
+	var w := K.world(ROOM, Vector2i(2, 6), Vector2i(13, 6), [{"kind": "walker", "cell": [8, 6], "static": true}])
+	var x0: float = w.enemies[0].pos.x
+	K.idle(w, 300)
+	eq(w.enemies[0].pos.x, x0, "static の walker は動かない(1-1 の区間 3、仕様書 §1)")
+	var r := StageStore.from_image({"version": 1, "player_start": [2, 6], "exit": [13, 6],
+		"enemies": [{"kind": "walker", "cell": [8, 6], "static": "yes"}]}, K.image(ROOM))
+	ok(not r["ok"], "static が真偽でなければ読み込まない")
+	return true
+
+
+func test_stage_1_1_section2_safe_and_section3_static() -> bool:
+	var st: Dictionary = StageStore.load_stage(B.PHASE1_STAGE)["stage"]
+	var safe: Array = st["chunk_safe_x"]
+	ok(safe.size() == 1 and safe[0].x <= 37 and safe[0].y >= 45, "区間 2(列 37〜45)が chunk_safe_x に入る: %s" % [safe])
+	var walkers: Array = st["enemies"].filter(func(e: Dictionary) -> bool: return e["kind"] == "walker")
+	ok(walkers.size() == 1 and walkers[0]["static"] and walkers[0]["cell"].x < 80, "区間 3 の walker は static")
 	return true

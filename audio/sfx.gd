@@ -4,7 +4,7 @@
 extends Node
 
 const B := preload("res://core/balance.gd")
-const NAMES: Array = ["hit", "break", "clank", "warn", "land", "crush", "hurt", "charge"]
+const NAMES: Array = ["hit", "break", "clank", "warn", "land", "crush", "hurt", "charge", "explode", "shot", "throw", "tell", "gem", "checkpoint"]
 const VOICES := 8
 
 var played := 0  # 再生を始めた回数(smoke が読む)

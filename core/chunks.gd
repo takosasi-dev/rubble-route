@@ -1,6 +1,7 @@
 # 揺れている塊・落ちている塊(仕様書 D-4・D-5・§9.6・§10)。切り出し・マス目への戻し・揺れ → 落ちる → 着地・追いついた塊のまとめ・出口の周りで消す(INV-6)。
 # 揺れている塊のマスは occ(マスごとの塊の id)に持ち、マス目と同じく「詰まっている」として扱う。落ちている塊はマスの間にあるので occ に入れない。
-# 傷は塊のマスに持ち、着地でマス目に戻す。揺れは ヒットストップの間は数えない(world が tick を呼ばない)。
+# 傷と埋まった宝石(grid の 2 バイト目そのまま)は塊のマスに持ち、着地でマス目に戻す。揺れは ヒットストップの間は数えない(world が tick を呼ばない)。
+# チェックポイント(FR-15)のために、全部の状態を写して持ち、戻せる(save_state / load_state)。
 extends RefCounted
 
 const B := preload("res://core/balance.gd")
@@ -13,7 +14,7 @@ const FALL := 1
 class Chunk:
 	extends RefCounted
 	var id := 0
-	var cells := PackedInt32Array()  # 1 マス 4 つ: x, y, 材料, 傷(y は落ち始めた所の行。今の位置は y * TILE + off)
+	var cells := PackedInt32Array()  # 1 マス 4 つ: x, y, 材料, 傷と宝石(grid の 2 バイト目。y は落ち始めた所の行。今の位置は y * TILE + off)
 	var state := 0
 	var warn_left := 0
 	var off := 0.0  # 落ちた距離(px)
@@ -101,10 +102,10 @@ func cut(grid: Grid, idx: PackedInt32Array, events: Array) -> Chunk:
 	for i in idx:
 		var x := i % w
 		var y := i / w
-		c.cells.append_array(PackedInt32Array([x, y, grid.mat(x, y), grid.damage(x, y)]))
+		c.cells.append_array(PackedInt32Array([x, y, grid.mat(x, y), grid.raw(x, y)]))
 		grid.set_cell(x, y, Grid.EMPTY)
 		occ[i] = c.id
-		events.append({"type": "tile_changed", "x": x, "y": y, "mat": 0, "damage": 0})
+		events.append({"type": "tile_changed", "x": x, "y": y, "mat": 0, "damage": 0, "gem": 0})
 	c.update_bottoms()
 	list.append(c)
 	events.append({"type": "chunk_warn", "id": c.id, "size": c.size()})
@@ -118,8 +119,39 @@ func restore(grid: Grid, c: Chunk, events: Array) -> void:
 		var y := c.cells[i + 1]
 		grid.set_cell(x, y, c.cells[i + 2], c.cells[i + 3])
 		occ[y * w + x] = 0
-		events.append({"type": "tile_changed", "x": x, "y": y, "mat": c.cells[i + 2], "damage": c.cells[i + 3]})
+		events.append(changed(x, y, c.cells[i + 2], c.cells[i + 3]))
 	list.erase(c)
+
+
+## tile_changed の events(r は grid の 2 バイト目そのまま)。
+static func changed(x: int, y: int, m: int, r: int) -> Dictionary:
+	return {"type": "tile_changed", "x": x, "y": y, "mat": m, "damage": Grid.dmg_of(r), "gem": Grid.gem_of(r)}
+
+
+## チェックポイントのための写し(FR-15)。
+func save_state() -> Dictionary:
+	var cs: Array = []
+	for c: Chunk in list:
+		var n := Chunk.new()
+		for k: String in ["id", "state", "warn_left", "off", "vel", "crushed", "lost"]:
+			n.set(k, c.get(k))
+		n.cells = c.cells.duplicate()
+		n.update_bottoms()
+		cs.append(n)
+	return {"list": cs, "occ": occ.duplicate()}
+
+
+func load_state(st: Dictionary) -> void:
+	var src: Dictionary = st  # 写しから新しく作る(同じチェックポイントから何度でも戻れるように)
+	list = []
+	for c: Chunk in src["list"]:
+		var n := Chunk.new()
+		for k: String in ["id", "state", "warn_left", "off", "vel", "crushed", "lost"]:
+			n.set(k, c.get(k))
+		n.cells = c.cells.duplicate()
+		n.update_bottoms()
+		list.append(n)
+	occ = (src["occ"] as PackedInt32Array).duplicate()  # next_id は戻さない(id を使い回さない)
 
 
 func _blocked(grid: Grid, x: int, y: int) -> int:
@@ -222,7 +254,8 @@ func _drop_in_zone(c: Chunk, zone: Rect2i, events: Array) -> void:
 		if inside:
 			removed = true
 			c.lost += 1
-			events.append({"type": "tile_broken", "x": x, "y": int(round(top / t)), "mat": c.cells[i + 2]})
+			events.append({"type": "tile_broken", "x": x, "y": int(round(top / t)), "mat": c.cells[i + 2],
+				"gem": Grid.gem_of(c.cells[i + 3]), "zone": true})
 		else:
 			keep.append_array(c.cells.slice(i, i + 4))
 	if removed:
@@ -261,5 +294,5 @@ func _land(grid: Grid, c: Chunk, events: Array) -> Dictionary:
 		var y := c.cells[i + 1] + k
 		grid.set_cell(x, y, c.cells[i + 2], c.cells[i + 3])
 		cells.append(Vector2i(x, y))
-		events.append({"type": "tile_changed", "x": x, "y": y, "mat": c.cells[i + 2], "damage": c.cells[i + 3]})
+		events.append(changed(x, y, c.cells[i + 2], c.cells[i + 3]))
 	return {"chunk": c, "cells": cells, "into_warn": false}

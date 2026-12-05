@@ -1,19 +1,18 @@
-# 面の上の物の絵: 出口(枠)・敵(walker は形だけ、_draw の図形)・溜めの輪・白い光(fx)。core の snapshot を描くだけ。
-# 敵と出口の絵は Phase 2 以降(FR-22)。ここでは位置と向きが分かる形にする。
+# 面の上の物の絵(形だけ。_draw の図形。絵の作り込みは Phase 5): 出口・チェックポイントの旗・埋まった宝石のかすかな光(D-11)・出ている宝石・
+# 樽(点いたら赤く)・弾・敵 6 種(予兆の間は赤い輪と「!」)・溜めの輪・白い光(fx)。core の snapshot と、stage_view が写した宝石のマスを描くだけ。
 extends Node2D
 
 const B := preload("res://core/balance.gd")
 const Kit := preload("res://ui/kit.gd")
 
 var fx: RefCounted
+var stage_view: TileMapLayer  # 埋まった宝石のマス(stage_view.gems)を読む
 var exit_cell := Vector2i.ZERO
-var _enemies: Array = []
-var _player: Dictionary = {}
+var _snap: Dictionary = {}
 
 
 func show_snapshot(snap: Dictionary) -> void:
-	_enemies = snap["enemies"]
-	_player = snap["player"]
+	_snap = snap
 	queue_redraw()
 
 
@@ -24,18 +23,93 @@ func _draw() -> void:
 	draw_rect(door, Kit.color("exit"))
 	draw_rect(door.grow(-6.0), Kit.color("bedrock"))
 	draw_rect(door, line, false, 3.0)
-	for e: Dictionary in _enemies:
-		var p: Vector2 = e["pos"]
-		var body := Rect2(p.x - B.WALKER_W / 2.0, p.y - B.WALKER_H, B.WALKER_W, B.WALKER_H)
-		draw_rect(body, Kit.color("walker"))
-		draw_rect(body, line, false, 2.0)
-		var eye := Vector2(p.x + e["facing"] * B.WALKER_W * 0.22, p.y - B.WALKER_H * 0.65)
-		draw_circle(eye, 4.0, Color.WHITE)
-		draw_circle(eye + Vector2(e["facing"] * 1.5, 0), 2.0, line)
-	if not _player.is_empty() and int(_player["charge"]) > 0:
-		var full := int(_player["charge"]) > B.CHARGE_TICKS
-		var k := clampf(float(_player["charge"]) / B.CHARGE_TICKS, 0.0, 1.0)
-		var c: Vector2 = _player["pos"] - Vector2(0, B.PLAYER_H / 2.0)
+	if _snap.is_empty():
+		return
+	var tick: int = _snap["tick"]
+	for i in _snap["checkpoints"].size():
+		var c: Vector2i = _snap["checkpoints"][i]
+		var base := Vector2((c.x + 0.3) * t, (c.y + 1) * t)
+		draw_line(base, base - Vector2(0, t * 1.4), line, 3.0)
+		var flag := Kit.color("checkpoint") if i <= int(_snap["checkpoint"]) else Kit.color("stone")
+		draw_colored_polygon(PackedVector2Array([base - Vector2(0, t * 1.4), base - Vector2(-t * 0.6, t * 1.2), base - Vector2(0, t * 1.0)]), flag)
+	if stage_view != null:
+		var glow := Color(Kit.color("gem"), 0.25 + 0.15 * sin(tick * 0.05))  # 埋まった宝石は、ほんの少し光る(D-11)
+		for c: Vector2i in stage_view.gems:
+			draw_circle((Vector2(c) + Vector2(0.5, 0.5)) * t, t * 0.22, glow)
+	for g: Dictionary in _snap["gems"]:
+		_gem(g["pos"], line)
+	for b: Dictionary in _snap["barrels"]:
+		var p: Vector2 = b["pos"]
+		var r := Rect2(p.x - B.BARREL_W / 2.0, p.y - B.BARREL_H, B.BARREL_W, B.BARREL_H)
+		draw_rect(r, Kit.color("tell") if int(b["fuse"]) > 0 else Kit.color("barrel"))
+		draw_line(r.position + Vector2(0, r.size.y * 0.3), r.position + Vector2(r.size.x, r.size.y * 0.3), line, 2.0)
+		draw_line(r.position + Vector2(0, r.size.y * 0.7), r.position + Vector2(r.size.x, r.size.y * 0.7), line, 2.0)
+		draw_rect(r, line, false, 2.0)
+	for s: Vector2 in _snap["shots"]:
+		draw_circle(s, B.SHOT_R + 1.0, Kit.color("shot"))
+		draw_arc(s, B.SHOT_R + 1.0, 0.0, TAU, 12, line, 1.5)
+	for e: Dictionary in _snap["enemies"]:
+		_enemy(e, line, tick)
+	var pl: Dictionary = _snap["player"]
+	if int(pl["charge"]) > 0:
+		var full := int(pl["charge"]) > B.CHARGE_TICKS
+		var k := clampf(float(pl["charge"]) / B.CHARGE_TICKS, 0.0, 1.0)
+		var c: Vector2 = pl["pos"] - Vector2(0, B.PLAYER_H / 2.0)
 		draw_arc(c, 46.0, -PI / 2, -PI / 2 + TAU * k, 40, Color.WHITE if full else Color(Kit.color("helmet"), 0.8), 5.0 if full else 3.0)
 	if fx != null:
 		fx.draw_flashes(self)
+
+
+func _gem(p: Vector2, line: Color) -> void:
+	var s := B.GEM_BOX * 0.45
+	var pts := PackedVector2Array([p + Vector2(0, -s), p + Vector2(s * 0.8, 0), p + Vector2(0, s), p + Vector2(-s * 0.8, 0)])
+	draw_colored_polygon(pts, Kit.color("gem"))
+	pts.append(pts[0])
+	draw_polyline(pts, line, 2.0)
+
+
+func _enemy(e: Dictionary, line: Color, tick: int) -> void:
+	var kind: String = e["kind"]
+	var size: Vector2 = B.ENEMY_SIZE[kind]
+	var p: Vector2 = e["pos"]
+	var f := float(e["facing"])
+	var body := Rect2(p.x - size.x / 2.0, p.y - size.y, size.x, size.y)
+	var col := Kit.color(kind)
+	match kind:
+		"bat":
+			var flap := 6.0 if (tick / 8) % 2 == 0 else -4.0
+			var c := body.get_center()
+			draw_colored_polygon(PackedVector2Array([c, c + Vector2(-size.x * 0.9, -flap), c + Vector2(-size.x * 0.3, 4)]), col)
+			draw_colored_polygon(PackedVector2Array([c, c + Vector2(size.x * 0.9, -flap), c + Vector2(size.x * 0.3, 4)]), col)
+			draw_circle(c, size.y * 0.45, col)
+		"turret":
+			draw_rect(body, col)
+			var mouth := body.get_center() + Vector2(f * size.x * 0.5, 0)
+			draw_rect(Rect2(mouth - Vector2(0 if f > 0 else 10, 5), Vector2(10, 10)), line)
+			if e["attached"]:
+				draw_line(body.get_center() - Vector2(f * size.x * 0.5, 0), body.get_center() - Vector2(f * size.x * 0.5 + f * 6.0, 0), line, 4.0)
+		"armored":
+			draw_rect(body, col)
+			draw_rect(Rect2(body.position + Vector2(3, 3), Vector2(size.x - 6, size.y * 0.35)), Kit.color("metal"))
+		"bomber":
+			draw_rect(body, col)
+			if int(e["tell"]) > 0:  # 振りかぶっている樽
+				var hold := Rect2(p.x - f * 8.0 - B.BARREL_W * 0.35, p.y - size.y - B.BARREL_H * 0.6, B.BARREL_W * 0.7, B.BARREL_H * 0.6)
+				draw_rect(hold, Kit.color("barrel"))
+		"digger":
+			draw_rect(body, col)
+			var tip := body.get_center() + Vector2(f * size.x * 0.5, 0)
+			draw_colored_polygon(PackedVector2Array([tip + Vector2(0, -8), tip + Vector2(f * 12, 0), tip + Vector2(0, 8)]), Kit.color("metal"))
+		_:
+			draw_rect(body, col)
+	if kind != "bat":
+		draw_rect(body, line, false, 2.0)
+	var eye := Vector2(p.x + f * size.x * 0.22, p.y - size.y * 0.65)
+	draw_circle(eye, 4.0, Color.WHITE)
+	draw_circle(eye + Vector2(f * 1.5, 0), 2.0, line)
+	if int(e["tell"]) > 0:  # 予兆: 赤い輪と「!」
+		var c := body.get_center()
+		draw_arc(c, maxf(size.x, size.y) * 0.8, 0.0, TAU, 24, Kit.color("tell"), 3.0)
+		var top := Vector2(c.x, body.position.y - 22.0)
+		draw_line(top, top + Vector2(0, 10), Kit.color("tell"), 4.0)
+		draw_circle(top + Vector2(0, 15), 2.5, Kit.color("tell"))

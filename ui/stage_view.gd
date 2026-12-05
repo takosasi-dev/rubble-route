@@ -1,11 +1,13 @@
 # マス目の絵(TileMapLayer)。色だけの仮のマス(材料 6 種 × 傷の段 2)をコードで組む。マスの絵は Phase 5(FR-23)。
-# マスの正は core/grid.gd(INV-2)。最初に grid_dump() を写し、その後は tile_changed の events を写すだけで、マスの中身を決めない。
+# マスの正は core/grid.gd(INV-2)。最初に grid_dump() を写し、その後は tile_changed の events を写すだけで、マスの中身を決めない。埋まった宝石のマスも写す(gems)。
 extends TileMapLayer
 
 const Kit := preload("res://ui/kit.gd")
 const B := preload("res://core/balance.gd")
 const MATS := ["dirt", "brick", "stone", "glass", "metal", "bedrock"]  # 材料 1〜6(仕様書 §9.4)の色の名前
 const DAMAGE_ROWS := 2  # 傷の段(0 = 無傷、1 = ひび)。アトラスの行
+
+var gems := {}  # 埋まった宝石のマス → 宝石の id(field_view がかすかに光らせる D-11)
 
 
 func _init() -> void:
@@ -34,7 +36,11 @@ static func make_tile_set() -> TileSet:
 
 
 ## 材料 mat(1〜6)と傷の段 damage を cell に写す。mat 0 は空(消す)。
-func show_cell(cell: Vector2i, mat: int, damage: int = 0) -> void:
+func show_cell(cell: Vector2i, mat: int, damage: int = 0, gem: int = 0) -> void:
+	if gem > 0 and mat != 0:
+		gems[cell] = gem
+	else:
+		gems.erase(cell)
 	if mat == 0:
 		erase_cell(cell)
 	else:
@@ -44,17 +50,18 @@ func show_cell(cell: Vector2i, mat: int, damage: int = 0) -> void:
 ## core の grid_dump() で全部を写す(最初に 1 回)。
 func load_dump(dump: Dictionary) -> void:
 	clear()
+	gems.clear()
 	var cells: PackedByteArray = dump["cells"]
 	var w: int = dump["w"]
 	for i in range(0, cells.size(), 2):
 		if cells[i] != 0:
-			show_cell(Vector2i((i / 2) % w, (i / 2) / w), cells[i], cells[i + 1])
+			show_cell(Vector2i((i / 2) % w, (i / 2) / w), cells[i], cells[i + 1] & 3, cells[i + 1] >> 2)  # 2 バイト目 = 傷(下 2 ビット)と宝石
 
 
 ## core の events のうち tile_changed だけを写す(INV-2: ここからマスを決めない)。
 func apply(e: Dictionary) -> void:
 	if e["type"] == "tile_changed":
-		show_cell(Vector2i(e["x"], e["y"]), e["mat"], e["damage"])
+		show_cell(Vector2i(e["x"], e["y"]), e["mat"], e["damage"], int(e.get("gem", 0)))
 
 
 ## 写っている材料(空は 0)。

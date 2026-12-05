@@ -1,6 +1,6 @@
-# Phase 1 の画面: 1-1(区間 1〜4)を遊ぶ。経った時間ぶん world.step() を回し(1 フレームの上限 MAX_STEPS_PER_FRAME)、events と snapshot を描くだけ。
-# マス目は最初に grid_dump()、その後は tile_changed で TileMapLayer に写す(INV-2)。揺れ・白い光・破片・音は events を見て出す。
-# --smoke: 記録した入力の列(data/replays/1-1.json)を時計を待たずに流し、塊が落ちて敵を潰し出口に着き、絵のマス目が core と同じなら SMOKE_OK。
+# Phase 2 の画面: 1-1(区間 1〜4 と、Phase 2 の物を 1 つずつ見せる区間 5〜)を遊ぶ。経った時間ぶん world.step() を回し、events と snapshot を描くだけ。
+# マス目は最初とやり直し(respawn)で grid_dump()、その後は tile_changed で TileMapLayer に写す(INV-2)。揺れ・白い光・破片・音は events を見て出す。
+# --smoke: 記録した入力の列(data/replays/1-1.json)を時計を待たずに流し、Phase 1・2 の events が出て出口に着き、絵のマス目が core と同じなら SMOKE_OK。
 extends Node2D
 
 const B := preload("res://core/balance.gd")
@@ -15,7 +15,13 @@ const FieldView := preload("res://ui/field_view.gd")
 const Debris := preload("res://ui/debris.gd")
 const Fx := preload("res://ui/fx.gd")
 const Sfx := preload("res://audio/sfx.gd")
-const SHEET_ANIMS := {"run": "run", "smash": "smash"}  # これ以外の動き(跳ぶ・溜め・当たった)は Phase 1 では待機の絵
+const SHEET_ANIMS := {"run": "run", "smash": "smash"}  # これ以外の動き(跳ぶ・溜め・当たった)はまだ待機の絵
+# events → 鳴らす音(smash・tile_changed・chunk_land は下で別に決める)
+const SOUNDS := {"enemy_hit": "hit", "tile_broken": "break", "chunk_warn": "warn", "crush": "crush", "hurt": "hurt", "explode": "explode",
+	"shot": "shot", "throw": "throw", "enemy_warn": "tell", "gem": "gem", "checkpoint": "checkpoint", "enemy_block": "clank"}
+# --smoke で、これが 1 回以上出ていないと SMOKE_OK にしない(Phase 1 と 2 の物)
+const SMOKE_NEED := ["tile_broken", "chunk_warn", "chunk_fall", "chunk_land", "crush", "hurt", "enemy_warn", "shot", "throw", "explode",
+	"gem", "checkpoint", "respawn", "enemy_down", "stage_clear"]
 
 # 動作名 → [キー, ゲームパッドのボタン, 軸, 軸の向き](仕様書 §9.1。軸が無い物は -1)
 const ACTIONS := {
@@ -42,13 +48,14 @@ var fx := Fx.new()
 var sfx: Sfx
 var smoke := false
 var counts := {}  # events の種類 → 数(smoke が見る)
+var kinds_down := {}  # 倒した敵の種類 → 数(smoke が見る)
 var _acc := 0.0
 var _replay: Array = []
 var _replay_i := 0
 var _restart_held := 0.0
-var _down_for := 0.0
 var _enemy_rects := {}
 var _charge_full := false
+var _note_until := 0  # チェックポイントの文字を出しておく時刻(ms)
 
 
 static func register_inputs() -> void:
@@ -85,8 +92,9 @@ func _ready() -> void:
 	add_child(chunk_view)
 	debris = Debris.new()
 	add_child(debris)
-	field_view = FieldView.new()  # 出口・敵・光。自分より奥に描く
+	field_view = FieldView.new()  # 出口・物・敵・光。自分より奥に描く
 	field_view.fx = fx
+	field_view.stage_view = stage_view
 	add_child(field_view)
 	actor = Actor.new()
 	add_child(actor)
@@ -98,7 +106,7 @@ func _ready() -> void:
 	var layer := CanvasLayer.new()
 	add_child(layer)
 	hud = _label(layer, Vector2(24, 16), 26, HORIZONTAL_ALIGNMENT_LEFT)
-	message = _label(layer, Vector2(0, 300), 48, HORIZONTAL_ALIGNMENT_CENTER)
+	message = _label(layer, Vector2(0, 260), 44, HORIZONTAL_ALIGNMENT_CENTER)
 	var sheet := Sprites.load_sheet("player")
 	if sheet.is_empty():
 		message.text = S.SHEET_MISSING
@@ -114,7 +122,7 @@ func _ready() -> void:
 func _label(parent: Node, pos: Vector2, size: int, align: HorizontalAlignment) -> Label:
 	var l := Label.new()
 	l.position = pos
-	l.size = Vector2(1280 - pos.x, size * 1.5)
+	l.size = Vector2(1280 - pos.x, size * 4.5)
 	l.horizontal_alignment = align
 	l.add_theme_font_size_override("font_size", size)
 	l.add_theme_color_override("font_outline_color", Color.BLACK)
@@ -123,7 +131,7 @@ func _label(parent: Node, pos: Vector2, size: int, align: HorizontalAlignment) -
 	return l
 
 
-## 1-1 を最初から(restart の長押しと、体力 0 の後。チェックポイントは Phase 2)。
+## 1-1 を最初から(出口に着いた後の restart の長押し)。倒れた時と、遊んでいる間の restart は core がチェックポイントへ戻す。
 func _start() -> void:
 	var r := StageStore.load_stage(B.PHASE1_STAGE)
 	if not r["ok"]:
@@ -137,8 +145,8 @@ func _start() -> void:
 	stage_view.load_dump(world.grid_dump())
 	field_view.exit_cell = world.exit_cell
 	message.text = ""
-	_down_for = 0.0
 	_acc = 0.0
+	_restart_held = 0.0
 	_draw_snapshot()
 
 
@@ -146,7 +154,7 @@ func _input_now() -> Dictionary:
 	return {
 		"x": int(Input.is_action_pressed("move_right")) - int(Input.is_action_pressed("move_left")),
 		"up": Input.is_action_pressed("aim_up"), "down": Input.is_action_pressed("aim_down"),
-		"jump": Input.is_action_pressed("jump"), "smash": Input.is_action_pressed("smash"),
+		"jump": Input.is_action_pressed("jump"), "smash": Input.is_action_pressed("smash"), "restart": Input.is_action_pressed("restart"),
 	}
 
 
@@ -169,16 +177,11 @@ func _process(delta: float) -> void:
 	var inp := _input_now()
 	for i in n:
 		_step(inp)
-	_restart_held = _restart_held + delta if Input.is_action_pressed("restart") else 0.0
-	if world.state() == "down":
-		_down_for += delta
-		message.text = S.DOWN
-	elif world.state() == "clear":
-		message.text = S.CLEAR
-	if _restart_held >= B.RESTART_HOLD_SECONDS or _down_for >= B.DOWN_RESTART_SECONDS:
-		_restart_held = 0.0
-		_start()
-		return
+	if world.state() == "clear":
+		_restart_held = _restart_held + delta if inp["restart"] else 0.0
+		if _restart_held >= float(B.RESTART_HOLD_TICKS) / B.TICK_HZ:
+			_start()
+			return
 	_draw_snapshot()
 
 
@@ -186,11 +189,18 @@ func _step(inp: Dictionary) -> void:
 	world.step(inp)
 	var now := Time.get_ticks_msec()
 	for e: Dictionary in world.events():
-		counts[e["type"]] = int(counts.get(e["type"], 0)) + 1
+		var type: String = e["type"]
+		counts[type] = int(counts.get(type, 0)) + 1
+		if type == "enemy_down":
+			kinds_down[e["kind"]] = int(kinds_down.get(e["kind"], 0)) + 1
+		elif type == "respawn":
+			stage_view.load_dump(world.grid_dump())  # 地形を巻き戻した(FR-15)。全部を写し直す
+		elif type == "checkpoint":
+			_note_until = now + B.CHECKPOINT_NOTE_MS
 		stage_view.apply(e)
 		fx.on_event(e, now, _enemy_rects)
 		_sound_and_debris(e)
-		if e["type"] == "smash" and actor.sprite_frames != null:
+		if type == "smash" and actor.sprite_frames != null:
 			actor.show_anim("smash", world.player.facing, true)
 
 
@@ -202,19 +212,13 @@ func _sound_and_debris(e: Dictionary) -> void:
 		"tile_changed":
 			if int(e["damage"]) > 0:
 				sfx.play("hit")
-		"enemy_hit":
-			sfx.play("hit")
-		"tile_broken":
-			sfx.play("break")
-			debris.burst(Vector2(e["x"], e["y"]), int(e["mat"]))
-		"chunk_warn":
-			sfx.play("warn")
 		"chunk_land":
 			sfx.play("land", minf(e["size"] * B.LAND_DB_PER_CELL, B.LAND_DB_MAX) - B.LAND_DB_MAX)
-		"crush":
-			sfx.play("crush")
-		"hurt":
-			sfx.play("hurt")
+		var type:
+			if SOUNDS.has(type):
+				sfx.play(SOUNDS[type])
+	if e["type"] == "tile_broken":
+		debris.burst(Vector2(e["x"], e["y"]), int(e["mat"]))
 
 
 func _draw_snapshot() -> void:
@@ -223,7 +227,8 @@ func _draw_snapshot() -> void:
 	_enemy_rects.clear()
 	for e: Dictionary in snap["enemies"]:
 		var ep: Vector2 = e["pos"]
-		_enemy_rects[e["id"]] = Rect2(ep.x - B.WALKER_W / 2.0, ep.y - B.WALKER_H, B.WALKER_W, B.WALKER_H)
+		var sz: Vector2 = B.ENEMY_SIZE[e["kind"]]
+		_enemy_rects[e["id"]] = Rect2(ep.x - sz.x / 2.0, ep.y - sz.y, sz.x, sz.y)
 	var full := int(p["charge"]) > B.CHARGE_TICKS
 	if full and not _charge_full:
 		sfx.play("charge")
@@ -235,8 +240,16 @@ func _draw_snapshot() -> void:
 		if p["anim"] != "smash" or actor.animation != "smash":
 			actor.show_anim(SHEET_ANIMS.get(p["anim"], "idle"), p["facing"])
 		actor.modulate.a = 0.4 if int(p["invuln"]) > 0 and (int(snap["tick"]) / 6) % 2 == 0 else 1.0
-	hud.text = S.HUD_HP % [p["hp"], B.PLAYER_HP]
+	var total: int = snap["gems_total"]
+	hud.text = S.HUD % [p["hp"], B.PLAYER_HP, total - int(snap["gems_left"]), total]
 	var now := Time.get_ticks_msec()
+	if world.state() == "down":
+		message.text = S.DOWN
+	elif world.state() == "clear":
+		var c := world.clear_info
+		message.text = S.CLEAR % [c["grade"], c["gems"], c["gems_total"], c["seconds"]]
+	else:
+		message.text = S.CHECKPOINT if now < _note_until else ""
 	fx.update(now)
 	var view := get_viewport_rect().size
 	var t := float(B.TILE_PX)
@@ -252,12 +265,17 @@ func _smoke_end() -> void:
 		for x in world.grid.w:
 			if stage_view.shown_mat(Vector2i(x, y)) != world.grid.mat(x, y):
 				bad += 1
-	var c := func(k: String) -> int: return int(counts.get(k, 0))
-	var ok: bool = world.state() == "clear" and c.call("crush") >= 1 and c.call("chunk_land") >= 2 and c.call("tile_broken") >= 10 \
-		and bad == 0 and debris.spawned > 0
-	print("SMOKE state=%s ticks=%d tile_broken=%d chunk_warn=%d chunk_fall=%d chunk_land=%d crush=%d hurt=%d debris=%d sfx=%d tiles_mismatch=%d"
-		% [world.state(), world.tick, c.call("tile_broken"), c.call("chunk_warn"), c.call("chunk_fall"), c.call("chunk_land"),
-		c.call("crush"), c.call("hurt"), debris.spawned, sfx.played, bad])
+	var missing: Array = SMOKE_NEED.filter(func(k: String) -> bool: return int(counts.get(k, 0)) == 0)
+	var kinds: Array = kinds_down.keys()
+	kinds.sort()
+	var ok: bool = world.state() == "clear" and missing.is_empty() and bad == 0 and debris.spawned > 0 and sfx.played > 0
+	var parts: Array = []
+	for k: String in SMOKE_NEED:
+		parts.append("%s=%d" % [k, int(counts.get(k, 0))])
+	print("SMOKE state=%s ticks=%d grade=%s %s kinds_down=%s debris=%d sfx=%d tiles_mismatch=%d" % [world.state(), world.tick,
+		world.clear_info.get("grade", "-"), " ".join(parts), ",".join(kinds), debris.spawned, sfx.played, bad])
+	if not missing.is_empty():
+		print("SMOKE missing=%s" % ",".join(missing))
 	if ok:
 		print("SMOKE_OK")
 	get_tree().quit(0 if ok else 1)

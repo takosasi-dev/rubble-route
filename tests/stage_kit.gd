@@ -20,8 +20,10 @@ static func image(rows: Array) -> Image:
 
 
 ## 文字の面から World を作る。読めなければ null。
-static func world(rows: Array, start: Vector2i, exit: Vector2i, enemies: Array = [], seed_value: int = 1) -> World:
+## extra は json に足す項目(barrels・gems・checkpoints・chunk_safe_x など)。
+static func world(rows: Array, start: Vector2i, exit: Vector2i, enemies: Array = [], seed_value: int = 1, extra: Dictionary = {}) -> World:
 	var doc := {"version": 1, "id": "test", "player_start": [start.x, start.y], "exit": [exit.x, exit.y], "enemies": enemies}
+	doc.merge(extra, true)
 	var r := StageStore.from_image(doc, image(rows))
 	if not r["ok"]:
 		push_error(r["error"])
@@ -33,12 +35,28 @@ static func in_(x: int = 0, up: bool = false, down: bool = false, jump: bool = f
 	return {"x": x, "up": up, "down": down, "jump": jump, "smash": smash}
 
 
-## 何も押さずに n tick 進め、出た events を返す。
+## 何も押さずに n tick 進め、出た events を返す(どれにも出た tick を "tick" で付ける)。
 static func idle(w: World, n: int) -> Array:
+	return run(w, n, in_())
+
+
+## 同じ入力 inp で n tick 進め、出た events を返す(tick 付き)。
+static func run(w: World, n: int, inp: Dictionary) -> Array:
 	var out: Array = []
 	for i in n:
-		w.step(in_())
-		out.append_array(w.events())
+		w.step(inp)
+		for e: Dictionary in w.events():
+			e["tick"] = w.tick
+			out.append(e)
+	return out
+
+
+## 文字の面の一部を書き換えた写し。cells: {Vector2i: 文字}
+static func patch(rows: Array, cells: Dictionary) -> Array:
+	var out := rows.duplicate()
+	for p: Vector2i in cells:
+		var r: String = out[p.y]
+		out[p.y] = r.substr(0, p.x) + cells[p] + r.substr(p.x + 1)
 	return out
 
 
@@ -46,10 +64,8 @@ static func idle(w: World, n: int) -> Array:
 static func smash(w: World, n: int = 1, up: bool = false, down: bool = false) -> Array:
 	var out: Array = []
 	for i in n:
-		w.step(in_(0, up, down, false, true))
-		out.append_array(w.events())
-	w.step(in_(0, up, down))
-	out.append_array(w.events())
+		out.append_array(run(w, 1, in_(0, up, down, false, true)))
+	out.append_array(run(w, 1, in_(0, up, down)))
 	return out
 
 

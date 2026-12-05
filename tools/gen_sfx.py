@@ -1,4 +1,4 @@
-"""効果音 8 個(仮。Phase 1)を合成して assets/sfx/<名前>.wav に書く。標準ライブラリだけ・乱数は種を固定(何度回しても同じバイト列)。
+"""効果音 14 個(仮。Phase 1 の 8 個と Phase 2 の 6 個)を合成して assets/sfx/<名前>.wav に書く。標準ライブラリだけ・乱数は種を固定(何度回しても同じバイト列)。
 16bit PCM・モノラル・44100 Hz。写し元: parry-duel の tools/gen_sfx.py(コミット df8197f)の部品(tone・hiss・norm・drive・wobble・mix・burst・
 lowpass・reverb・thump・_metal・finish)をそのまま写し、音の作り方(hit 以下)はこのゲームの物にした。
     python tools/gen_sfx.py
@@ -255,10 +255,69 @@ def charge():
     return reverb(out, 0.1, size=0.6, damp=0.5, wet=0.15)
 
 
+def explode():
+    # 樽の爆発「ドカン」: 低い胴 + 広い噴き出し + 粒(Phase 2)
+    rng = random.Random(91)
+    out = silence(0.7)
+    mix(out, thump(0.6, 70, 30, 6, 3.0), gain=0.9)
+    blast = silence(0.6)
+    hiss(rng, blast, 0, 0.6, 2500, 300, 0.7, decay=6, mode=0)
+    mix(out, norm(blast), gain=0.8)
+    mix(out, burst(92, 0.03, 3000, 1200, 0.7, 60), gain=0.6)
+    lowpass(out, 5000)
+    return reverb(out, 0.35, size=0.8, damp=0.4, wet=0.25)
+
+
+def shot():
+    # 砲台の弾「ポン」: 短い胴 + 空気の抜け(Phase 2)
+    out = silence(0.16)
+    mix(out, thump(0.1, 260, 140, 30, 1.8), gain=0.8)
+    mix(out, burst(101, 0.05, 1800, 900, 1.2, 60), gain=0.4)
+    lowpass(out, 4500)
+    return reverb(out, 0.08, size=0.5, damp=0.5, wet=0.1)
+
+
+def throw():
+    # 樽を投げる「ヒュッ」: 上がる風切り(Phase 2)
+    out = silence(0.22)
+    hiss(random.Random(111), out, 0, 0.22, 500, 1800, 2.5, swell=0.6)
+    lowpass(out, 5000)
+    return out
+
+
+def tell():
+    # 予兆「ピピッ」: 撃つ・投げる前の短い 2 つの音(Phase 2)
+    out = silence(0.2)
+    for at in (0.0, 0.09):
+        tone(out, at, 0.07, 1320, gain=0.8, decay=30, attack=0.002)
+    lowpass(out, 6000)
+    return out
+
+
+def gem():
+    # 宝石を拾う「キラン」: 上がる 2 音(Phase 2)
+    out = silence(0.35)
+    tone(out, 0, 0.3, 1568, gain=0.7, decay=10, attack=0.002)
+    tone(out, 0.07, 0.28, 2093, gain=0.8, decay=10, attack=0.002)
+    lowpass(out, 7000)
+    return reverb(out, 0.2, size=0.6, damp=0.4, wet=0.2)
+
+
+def checkpoint():
+    # チェックポイント「ポロン」: 3 音の和音を順に(Phase 2)
+    out = silence(0.5)
+    for i, f in enumerate((523, 659, 784)):
+        tone(out, i * 0.06, 0.4, f, gain=0.6, decay=6, attack=0.003)
+    lowpass(out, 6000)
+    return reverb(out, 0.25, size=0.7, damp=0.4, wet=0.2)
+
+
 # (名前, 作り方, 最大振幅 dBFS)。着地が一番大きい(大きさの差は ui が音量で付ける)
 SOUNDS = [
     ("hit", hit, -5), ("break", crumble, -4), ("clank", clank, -7), ("warn", warn, -6),
     ("land", land, -1.5), ("crush", crush, -3), ("hurt", hurt, -2), ("charge", charge, -11),
+    ("explode", explode, -1.5), ("shot", shot, -8), ("throw", throw, -10), ("tell", tell, -12),
+    ("gem", gem, -8), ("checkpoint", checkpoint, -8),
 ]
 
 

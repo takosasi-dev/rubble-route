@@ -13,6 +13,8 @@ const Reach := preload("res://core/reach_check.gd")
 
 const IDLE := {"x": 0, "up": false, "down": false, "jump": false, "smash": false}
 const SETTLE_TICKS := 3000
+const ENEMIES := 60  # 400 × 36 の試しの地形に置く敵の数(Phase 2。6 種を順に)
+const BARRELS := 40
 
 
 ## 返す物: {errors: [文], step_us: 叩いた tick の step の時間(µs), all_us: 全部の step, max_flood, events, slow: 遅かった 5 つ [µs, 何回目, events の数, 塊の数]}
@@ -70,6 +72,8 @@ static func run(stage: Dictionary, seed_value: int, hits: int) -> Dictionary:
 	var broken := log.filter(func(e: Dictionary) -> bool: return e["type"] == "tile_broken").size()
 	if w.chunks.list.is_empty() and _breakable(w.grid) + broken != breakable0:
 		errors.append("種 %d: 壊せるマスの数が合わない(始め %d、終わり %d + 壊れた %d)。着地・まとめ・戻しで上書きか消え" % [seed_value, breakable0, _breakable(w.grid), broken])
+	if log.any(func(e: Dictionary) -> bool: return e["type"] == "respawn"):
+		errors.append("種 %d: 巻き戻しが起きた(fuzz では倒れないはず)" % seed_value)
 	if w.chunks.landed_unsupported > 0:
 		errors.append("種 %d: 着地の後に支えなし %d 回(§10)" % [seed_value, w.chunks.landed_unsupported])
 	slow.sort()
@@ -80,7 +84,9 @@ static func _breakable(g: Grid) -> int:
 	return g.count(Grid.DIRT) + g.count(Grid.BRICK) + g.count(Grid.STONE) + g.count(Grid.GLASS)
 
 
+## events を集める。自分は倒れないようにしておく(倒れて巻き戻ると、壊したマスの数の釣り合いを見られない)。
 static func _collect(w: World, log: Array) -> void:
+	w.player.hp = B.PLAYER_HP
 	for e: Dictionary in w.events():
 		e["tick"] = w.tick
 		log.append(e)
@@ -97,7 +103,7 @@ static func _pick(w: World, rng: Rng) -> Vector2i:
 
 
 ## R-2 の試しの地形: 400 × 36。外周と床(3 段)は岩盤、中は 65% を材料で埋める(金属は metal_pct %、床の上 4 段には置かない)。
-## 支えの無い塊は最初に空にする(面の検査 Phase 2 の代わり)。スタート (2, 32)、出口 (396, 32)。
+## 支えの無い塊は最初に空にする。スタート (2, 32)、出口 (396, 32)。Phase 2 から敵と樽も置く(重さを Phase 2 の物込みで測る)。
 static func big_stage(seed_value: int, metal_pct: int = 4) -> Dictionary:
 	var w := 400
 	var h := 36
@@ -133,7 +139,26 @@ static func big_stage(seed_value: int, metal_pct: int = 4) -> Dictionary:
 	for idx: PackedInt32Array in Support.new().find_unsupported(g, starts):
 		for i in idx:
 			g.set_cell(i % w, i / w, Grid.EMPTY)
-	return {"id": "fuzz-400x36", "w": w, "h": h, "cells": g.data, "player_start": start, "exit": exit, "enemies": []}
+	# Phase 2 の物: 敵 6 種を ENEMIES 体・樽を BARRELS 個、空いたマスに置く(ガラスは上の材料に 15% 入っている)
+	var enemies: Array = []
+	var barrels: Array = []
+	var kinds := ["walker", "digger", "bat", "turret", "armored", "bomber"]
+	for k in ENEMIES + BARRELS:
+		var c := Vector2i(1 + rng.range_int(w - 2), 1 + rng.range_int(h - 5))
+		if g.mat(c.x, c.y) != Grid.EMPTY or zone.has_point(c):
+			continue
+		if k >= ENEMIES:
+			barrels.append(c)
+			continue
+		var e := {"kind": kinds[k % kinds.size()], "cell": c}
+		if e["kind"] == "turret":
+			var f := 1 if g.mat(c.x - 1, c.y) != Grid.EMPTY else (-1 if g.mat(c.x + 1, c.y) != Grid.EMPTY else 0)
+			if f == 0:
+				e["kind"] = "walker"
+			else:
+				e["facing"] = f
+		enemies.append(e)
+	return {"id": "fuzz-400x36", "w": w, "h": h, "cells": g.data, "player_start": start, "exit": exit, "enemies": enemies, "barrels": barrels}
 
 
 ## 並べた時間の中央と最大(µs)。

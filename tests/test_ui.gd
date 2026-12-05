@@ -79,10 +79,10 @@ func test_real_time_input_and_restart() -> bool:
 	var ticks: int = main.world.tick
 	ok(ticks >= 100 and ticks <= 8 * 60, "経った時間ぶん step(1 秒で約 120、1 フレームの上限 %d): %d" % [B.MAX_STEPS_PER_FRAME, ticks])
 	Input.action_press("restart")
-	for i in int(ceil(B.RESTART_HOLD_SECONDS / 0.05)) + 2:
+	for i in int(ceil(float(B.RESTART_HOLD_TICKS) / B.TICK_HZ / 0.05)) + 2:
 		main._process(0.05)
 	Input.action_release("restart")
-	ok(main.world.tick < ticks, "restart の長押しで最初から: tick %d → %d" % [ticks, main.world.tick])
-	eq(main.world.player.pos.x, x0, "スタートの位置に戻る")
+	ok(int(main.counts.get("respawn", 0)) >= 1, "restart の長押しで戻る(core の respawn)")
+	eq(main.world.player.pos.x, x0, "チェックポイントを通る前なので、スタートの位置に戻る")
 	main.free()
 	return true

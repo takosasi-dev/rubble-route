@@ -21,6 +21,8 @@ func on_event(e: Dictionary, now: int, enemy_rects: Dictionary) -> void:
 		"smash":
 			if e["charged"] and e["hit"]:
 				_shake(B.SHAKE_CHARGED, now)
+		"explode":
+			_shake(B.SHAKE_EXPLODE, now)
 		"tile_changed":
 			if int(e["damage"]) > 0:
 				_flash(Rect2(e["x"] * t, e["y"] * t, t, t), now)

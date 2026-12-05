@@ -3,8 +3,9 @@
 extends RefCounted
 
 const TITLE := "RubbleRoute"
-const HUD_HP := "体力 %d / %d"
-const CLEAR := "出口に着いた"
-const DOWN := "倒れた。最初から"
+const HUD := "体力 %d / %d    宝石 %d / %d"
+const CLEAR := "出口に着いた  評価 %s\n宝石 %d / %d   %.1f 秒\nR 長押しで最初から"
+const DOWN := "倒れた。チェックポイントから"
+const CHECKPOINT := "チェックポイント"
 const STAGE_ERROR := "面を読めない: %s"
 const SHEET_MISSING := "assets/sprites/player.json を読めない"

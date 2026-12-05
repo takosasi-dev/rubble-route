@@ -29,11 +29,14 @@ const METHODS := {
 	"InputMap": ["add_action", "action_add_event", "has_action"],
 	"Input": ["is_action_pressed"],
 	"Camera2D": ["make_current"],
-	"CanvasItem": ["draw_line", "draw_rect", "draw_circle", "draw_arc", "queue_redraw", "get_viewport_rect"],
 	"TileMapLayer": ["set_cell", "erase_cell", "get_cell_source_id", "get_cell_atlas_coords", "get_used_cells",
 		"update_internals", "map_to_local", "local_to_map", "clear"],
 	"AudioStreamPlayer": ["play"],
 	"Control": ["add_theme_font_size_override", "add_theme_color_override", "add_theme_constant_override"],
+	# Phase 2(チェックポイントの写し・面の一覧・物の形)
+	"Object": ["get_property_list", "get_script", "set", "get"],
+	"DirAccess": ["get_directories_at", "get_files_at"],
+	"CanvasItem": ["draw_line", "draw_rect", "draw_circle", "draw_arc", "queue_redraw", "get_viewport_rect", "draw_colored_polygon", "draw_polyline"],
 }
 const PROPS := {
 	"AnimatedSprite2D": ["sprite_frames", "centered", "offset", "flip_h", "frame", "animation"],

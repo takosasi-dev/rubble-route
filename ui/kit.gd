@@ -21,6 +21,16 @@ const PALETTE := {
 	"bedrock": "#2B2733",
 	"walker": "#7A4FA0",
 	"exit": "#F4D35E",
+	"digger": "#B5813A",
+	"bat": "#4A3A6B",
+	"turret": "#5E6B78",
+	"armored": "#3F5A4A",
+	"bomber": "#C2553A",
+	"barrel": "#A0522D",
+	"gem": "#3FE0C5",
+	"checkpoint": "#5FBF5F",
+	"shot": "#FFB347",
+	"tell": "#FF4040",
 }
 
 
