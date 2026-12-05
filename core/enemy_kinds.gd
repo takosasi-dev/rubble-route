@@ -1,11 +1,12 @@
 # 敵 6 種(仕様書 §9.9): walker 歩く / digger 土を掘って近づく / bat 飛ぶ / turret 壁に付いて撃つ / armored 歩く(崩れでしか倒れない)/ bomber 樽を投げる。
-# 位置 pos は足元の真ん中(px)。当たりは balance の ENEMY_SIZE(絵からは作らない)。撃つ・投げるは、必ず予兆(TELEGRAPH)を出してから。
-# 倒す・当たる・潰すは world が決める。ここは動きと、world に頼む事(掘る・撃つ・投げる)だけ。
+# ボス boss_1(区域 1。案): 寄ってきて、予兆の後に突進し、壁か柱にぶつかると止まってふらつく。崩れでしか削れない(world)。
+# 位置 pos は足元の真ん中(px)。当たりは balance の ENEMY_SIZE(絵からは作らない)。撃つ・投げる・突進は、必ず予兆(TELEGRAPH)を出してから。
+# 倒す・当たる・潰すは world が決める。ここは動きと、world に頼む事(掘る・撃つ・投げる・ぶつかった)だけ。変数は値だけ(world._clone が写す)。
 extends RefCounted
 
 const B := preload("res://core/balance.gd")
 const Grid := preload("res://core/grid.gd")
-const KINDS := ["walker", "digger", "bat", "turret", "armored", "bomber"]
+const KINDS := ["walker", "digger", "bat", "turret", "armored", "bomber", "boss_1"]
 
 
 class Enemy:
@@ -24,6 +25,8 @@ class Enemy:
 	var tell := 0  # 予兆の残り(0 = 出していない)
 	var cooldown := 0
 	var dig := 0  # digger が前の土を掘っている長さ
+	var charging := false  # boss_1 が突進している
+	var stun := 0  # boss_1 がぶつかってふらついている残り
 
 	func size() -> Vector2:
 		return B.ENEMY_SIZE[kind]
@@ -35,9 +38,16 @@ class Enemy:
 	func rect() -> Rect2:
 		return rect_at(pos)
 
-	## 叩いても倒れない(turret は叩けない、armored は崩れでしか倒れない)
+	## 叩いても倒れない(turret は叩けない、armored とボスは崩れでしか倒れない)
 	func smash_immune() -> bool:
 		return not B.ENEMY_HP.has(kind)
+
+	## 樽の爆発で倒れない(armored とボスは崩れでしか倒れない)
+	func blast_immune() -> bool:
+		return kind == "armored" or is_boss()
+
+	func is_boss() -> bool:
+		return kind.begins_with("boss_")
 
 	## 1 tick。world に落ちて着地した(turret が壁を失って落ちた)時に true を返す。
 	func update(world: RefCounted) -> bool:
@@ -65,6 +75,8 @@ class Enemy:
 				_dig(world)
 			"bomber":
 				_bomber(world)
+			"boss_1":
+				_boss_1(world)
 		return false
 
 	## 重さで落ちる。落ちていて着地した tick に true。
@@ -165,6 +177,40 @@ class Enemy:
 			tell = B.BOMBER_TELEGRAPH_TICKS
 			world.enemy_warn(self)
 
+	## boss_1: ふらつき → 突進(ぶつかるまで)→ 予兆 → 寄る、の順に見る。自分が近いと BOSS1_TELEGRAPH_TICKS 光ってから向きの方へ突進し、
+	## 壁・柱・地形にぶつかると BOSS1_STUN_TICKS ふらつく(world.boss_bump が吊り岩を戻す)。ふらつきが明けたら BOSS1_COOLDOWN_TICKS は突進しない。
+	func _boss_1(world: RefCounted) -> void:
+		cooldown = maxi(cooldown - 1, 0)
+		if stun > 0:
+			stun -= 1
+			if stun == 0:
+				cooldown = B.BOSS1_COOLDOWN_TICKS
+			return
+		if charging:
+			var ahead := pos + Vector2(facing * B.BOSS1_CHARGE_SPEED * B.DT, 0)
+			if world.collides(rect_at(ahead)):
+				charging = false
+				stun = B.BOSS1_STUN_TICKS
+				world.boss_bump(self)
+			else:
+				pos = ahead
+			return
+		if tell > 0:
+			tell -= 1
+			if tell == 0:
+				charging = true
+			return
+		var pp: Vector2 = world.player.pos
+		if absf(pp.x - pos.x) > 2.0:
+			facing = 1 if pp.x > pos.x else -1
+		if cooldown == 0 and _sees(world, B.BOSS1_RANGE_CELLS, B.BOSS1_RANGE_ROWS, false):
+			tell = B.BOSS1_TELEGRAPH_TICKS
+			world.enemy_warn(self)
+			return
+		var ahead := pos + Vector2(facing * B.BOSS1_WALK_SPEED * B.DT, 0)
+		if absf(pp.x - pos.x) > size().x / 2.0 and not world.collides(rect_at(ahead)):
+			pos = ahead
+
 	## 自分が cols 列・rows 段の中に居るか(front_only なら向きの側だけ)。倒れている自分は見ない。
 	func _sees(world: RefCounted, cols: int, rows: int, front_only: bool) -> bool:
 		if world.player.down or world.state() != "play":
@@ -185,7 +231,7 @@ static func make(id: int, e: Dictionary) -> Enemy:
 	en.id = id
 	en.kind = e["kind"]
 	en.static_ = e.get("static", false)
-	en.hp = B.ENEMY_HP.get(en.kind, 0)
+	en.hp = B.BOSS1_HP if en.kind == "boss_1" else B.ENEMY_HP.get(en.kind, 0)
 	en.pos = Vector2((cell.x + 0.5) * t, (cell.y + 1) * t)
 	if en.kind == "bat":
 		en.pos.y -= (t - en.size().y) / 2.0  # マスの真ん中に浮かぶ

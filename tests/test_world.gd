@@ -41,12 +41,12 @@ func _room(patch: Dictionary) -> Array:
 
 
 func test_stage_1_1_loads_and_reaches_exit() -> bool:
-	var r := StageStore.load_stage(B.PHASE1_STAGE)
+	var r := StageStore.load_stage(B.SMOKE_STAGE)
 	ok(r["ok"], "1-1 を読めない: %s" % r["error"])
 	if not r["ok"]:
 		return true
 	var st: Dictionary = r["stage"]
-	eq([st["w"], st["h"]], [260, 18], "1-1 の大きさ(区間 1〜4 と、Phase 2 の区間 5〜11)")
+	eq([st["w"], st["h"]], [128, 18], "1-1 の大きさ(区間 1〜4 と出口。Phase 2 の区間 5〜11 は 1-2〜1-5 へ移した)")
 	var g := Grid.new(st["w"], st["h"])
 	g.data = st["cells"]
 	ok(Reach.reachable(g, st["player_start"], st["exit"]), "§9.8 の 1: 壊せるマスを空にした 1-1 で出口に届く")
@@ -428,7 +428,7 @@ func test_static_walker_stays() -> bool:
 
 
 func test_stage_1_1_section2_safe_and_section3_static() -> bool:
-	var st: Dictionary = StageStore.load_stage(B.PHASE1_STAGE)["stage"]
+	var st: Dictionary = StageStore.load_stage(B.SMOKE_STAGE)["stage"]
 	var safe: Array = st["chunk_safe_x"]
 	ok(safe.size() == 1 and safe[0].x <= 37 and safe[0].y >= 45, "区間 2(列 37〜45)が chunk_safe_x に入る: %s" % [safe])
 	var walkers: Array = st["enemies"].filter(func(e: Dictionary) -> bool: return e["kind"] == "walker")

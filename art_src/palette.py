@@ -29,4 +29,6 @@ PALETTE = {
     "checkpoint": "#5FBF5F",  # チェックポイントの旗(形だけ。Phase 2)
     "shot": "#FFB347",  # 砲台の弾(形だけ。Phase 2)
     "tell": "#FF4040",  # 撃つ・投げる前の予兆(形だけ。Phase 2)
+    "boss_1": "#6E4B3A",  # ボス 1(形だけ。Phase 3)
+    "boss_shell": "#A0897A",  # ボス 1 の背の殻
 }

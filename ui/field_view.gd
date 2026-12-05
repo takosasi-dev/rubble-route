@@ -1,5 +1,5 @@
 # 面の上の物の絵(形だけ。_draw の図形。絵の作り込みは Phase 5): 出口・チェックポイントの旗・埋まった宝石のかすかな光(D-11)・出ている宝石・
-# 樽(点いたら赤く)・弾・敵 6 種(予兆の間は赤い輪と「!」)・溜めの輪・白い光(fx)。core の snapshot と、stage_view が写した宝石のマスを描くだけ。
+# 樽(点いたら赤く)・弾・敵 6 種とボス(予兆の間は赤い輪と「!」)・ボスが居る間の出口の格子・溜めの輪・白い光(fx)。core の snapshot と、stage_view が写した宝石のマスを描くだけ。
 extends Node2D
 
 const B := preload("res://core/balance.gd")
@@ -22,6 +22,10 @@ func _draw() -> void:
 	var door := Rect2((exit_cell.x - 0.5) * t, (exit_cell.y - 1) * t, 2 * t, 2 * t)
 	draw_rect(door, Kit.color("exit"))
 	draw_rect(door.grow(-6.0), Kit.color("bedrock"))
+	if not _snap.is_empty() and not _snap["exit_open"]:  # ボスが居る間は閉じている(格子)
+		for k in range(1, 4):
+			var x := door.position.x + door.size.x * k / 4.0
+			draw_line(Vector2(x, door.position.y + 4.0), Vector2(x, door.end.y - 4.0), Kit.color("metal"), 4.0)
 	draw_rect(door, line, false, 3.0)
 	if _snap.is_empty():
 		return
@@ -96,6 +100,22 @@ func _enemy(e: Dictionary, line: Color, tick: int) -> void:
 			if int(e["tell"]) > 0:  # 振りかぶっている樽
 				var hold := Rect2(p.x - f * 8.0 - B.BARREL_W * 0.35, p.y - size.y - B.BARREL_H * 0.6, B.BARREL_W * 0.7, B.BARREL_H * 0.6)
 				draw_rect(hold, Kit.color("barrel"))
+		"boss_1":  # 背に殻を負った、地を這う大きな獣(形だけ。絵は Phase 5)。ふらつく間は揺れる
+			var wob := Vector2(sin(tick * 0.6) * 3.0, 0) if int(e["stun"]) > 0 else Vector2.ZERO
+			var b := Rect2(body.position + wob, body.size)
+			draw_rect(Rect2(b.position + Vector2(0, b.size.y * 0.35), Vector2(b.size.x, b.size.y * 0.65)), col)
+			var shell := PackedVector2Array()
+			for k in 13:
+				var a := PI + PI * k / 12.0
+				shell.append(b.get_center() + Vector2(cos(a) * b.size.x * 0.48, sin(a) * b.size.y * 0.62 + b.size.y * 0.12))
+			draw_colored_polygon(shell, Kit.color("boss_shell"))
+			draw_polyline(shell, line, 2.0)
+			var jaw := Vector2(b.get_center().x + f * b.size.x * 0.5, b.end.y - b.size.y * 0.3)
+			draw_colored_polygon(PackedVector2Array([jaw + Vector2(0, -12), jaw + Vector2(f * 16, 0), jaw + Vector2(0, 10)]), Kit.color("metal"))
+			if bool(e["charging"]):
+				for k in 3:
+					var y := b.position.y + b.size.y * (0.4 + 0.2 * k)
+					draw_line(Vector2(b.get_center().x - f * b.size.x * 0.6, y), Vector2(b.get_center().x - f * b.size.x * 0.95, y), line, 2.0)
 		"digger":
 			draw_rect(body, col)
 			var tip := body.get_center() + Vector2(f * size.x * 0.5, 0)

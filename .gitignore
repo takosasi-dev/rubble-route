@@ -7,6 +7,9 @@
 # Blender の描き出しの連番(tools/gd.py art で作り直せる。シートは assets/sprites/ に入れる)
 /art_out/
 
+# 字体の原本(tools/subset_font.py が取ってくる)
+/tools/font_src/
+
 # OS / エディター
 .DS_Store
 Thumbs.db

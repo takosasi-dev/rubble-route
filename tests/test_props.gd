@@ -333,6 +333,36 @@ func test_all_shipped_stages_pass_checks_ac2() -> bool:
 	return true
 
 
+func test_stage_rules_r2_support_metal_and_counts() -> bool:
+	# R-2 で測った 2 点: 400 × 36 の試しの地形で、金属 4% は 1 step の最大 2 ms 以下、金属なしは 6〜8 ms(4 ms を超える)
+	const Fuzz := preload("res://tests/fuzz.gd")
+	for s in range(1, 4):
+		var none := Fuzz.big_stage(s, 0)
+		none["enemies"] = []
+		none["barrels"] = []
+		ok("支え" in StageStore.check_rules(none), "金属なしの大きな面は止める(種 %d、%s 歩)" % [s, StageStore.support_steps(none)["steps"]])
+		var four := Fuzz.big_stage(s, 4)
+		four["enemies"] = []
+		four["barrels"] = []
+		eq(StageStore.check_rules(four), "", "金属 4 パーセントの面は通す(種 %d)" % s)
+	# 支えにつながらない塊・敵と樽の数・大きさ
+	var rows := K.patch(HALL, {Vector2i(8, 6): "D"})
+	var st: Dictionary = StageStore.from_image({"version": 1, "player_start": [2, 6], "exit": [19, 6]}, K.image(rows))["stage"]
+	eq(StageStore.check_rules(st), "", "床に付いた土は通す")
+	st["cells"][(3 * st["w"] + 8) * 2] = Grid.DIRT  # 宙に浮いた土
+	ok("支え" in StageStore.check_rules(st), "どこにも付いていない土は止める")
+	st["cells"][(3 * st["w"] + 8) * 2] = Grid.EMPTY
+	st["enemies"] = range(B.STAGE_MAX_ENEMIES + 1).map(func(i: int) -> Dictionary: return {"kind": "walker", "cell": Vector2i(3, 6)})
+	ok("敵" in StageStore.check_rules(st), "敵が多すぎる面は止める")
+	st["enemies"] = []
+	st["barrels"] = range(B.STAGE_MAX_BARRELS + 1).map(func(i: int) -> Vector2i: return Vector2i(3, 6))
+	ok("樽" in StageStore.check_rules(st), "樽が多すぎる面は止める")
+	st["barrels"] = []
+	st["w"] = B.STAGE_MAX_W + 1
+	ok("大きすぎる" in StageStore.check_rules(st), "§4 の 2 より大きい面は止める")
+	return true
+
+
 func test_stage_json_rejects_bad_things() -> bool:
 	var base := {"version": 1, "player_start": [2, 6], "exit": [19, 6]}
 	var img := K.image(K.patch(HALL, {Vector2i(8, 6): "D", Vector2i(9, 6): "M"}))
@@ -360,16 +390,16 @@ func test_stage_json_rejects_bad_things() -> bool:
 	return true
 
 
-func test_1_1_hidden_gem_by_up_smash_and_jump() -> bool:
-	# 1-1 の宝石 4(区間 7、(176, 11) の土の中)は、真下から上を叩いて出し、跳んで取る(bot は取らない。S に要る)
-	var w := World.new(StageStore.load_stage(B.PHASE1_STAGE)["stage"], 1)
+func test_1_3_hidden_gem_by_up_smash_and_jump() -> bool:
+	# 1-3 の宝石 2((23, 11) の土の中。Phase 2 の 1-1 の区間 7 を移した)は、真下から上を叩いて出し、跳んで取る(bot は取らない。S に要る)
+	var w := World.new(StageStore.load_stage("res://data/stages/1/3.json")["stage"], 1)
 	w.enemies = []  # digger が寄ってこないようにして、宝石だけを見る
-	w.player.pos = Vector2(176.5, 14) * B.TILE_PX
+	w.player.pos = Vector2(23.5, 14) * B.TILE_PX
 	K.idle(w, 5)
 	var ev := K.smash(w, 1, true)
 	var br := K.of_type(ev, "tile_broken")
-	ok(br.size() == 1 and br[0]["gem"] == 4, "上を叩くと宝石 4 が出る: %s" % [br])
+	ok(br.size() == 1 and br[0]["gem"] == 2, "上を叩くと宝石 2 が出る: %s" % [br])
 	K.idle(w, B.SMASH_COOLDOWN_TICKS)
 	ev = K.run(w, 40, K.in_(0, false, false, true))
-	eq(K.of_type(ev, "gem").map(func(e: Dictionary) -> int: return e["id"]), [4], "跳ぶと取れる")
+	eq(K.of_type(ev, "gem").map(func(e: Dictionary) -> int: return e["id"]), [2], "跳ぶと取れる")
 	return true

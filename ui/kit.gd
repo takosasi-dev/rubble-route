@@ -31,6 +31,8 @@ const PALETTE := {
 	"checkpoint": "#5FBF5F",
 	"shot": "#FFB347",
 	"tell": "#FF4040",
+	"boss_1": "#6E4B3A",
+	"boss_shell": "#A0897A",
 }
 
 

@@ -10,12 +10,12 @@ const METHODS := {
 	"JSON": ["parse_string"],
 	"RegEx": ["create_from_string", "search_all"],
 	"SceneTree": ["create_timer", "quit"],
-	"OS": ["get_cmdline_user_args", "get_cmdline_args"],
+	"OS": ["get_cmdline_user_args", "get_cmdline_args", "get_keycode_string"],
 	# マス目の描画(仕様書 §0: TileMapLayer まわりは確かめてから書く)は下の TileMapLayer
 	"TileSet": ["add_source", "get_source_count"],
 	"TileSetAtlasSource": ["create_tile", "has_tile"],
 	"ImageTexture": ["create_from_image"],
-	"Node": ["add_child", "remove_child"],
+	"Node": ["add_child", "remove_child", "queue_free", "get_tree", "is_inside_tree"],
 	"Timer": ["start"],
 	# Phase 1(core の面の読み込み・ui の画面・破片・音・入力)
 	"FileAccess": ["get_file_as_string", "get_file_as_bytes", "file_exists", "open", "store_string", "close"],
@@ -26,17 +26,24 @@ const METHODS := {
 	"ProjectSettings": ["globalize_path"],
 	"Time": ["get_ticks_usec", "get_ticks_msec"],
 	"Engine": ["get_process_frames", "get_main_loop"],
-	"InputMap": ["add_action", "action_add_event", "has_action"],
-	"Input": ["is_action_pressed"],
+	"InputMap": ["add_action", "action_add_event", "has_action", "action_has_event", "action_erase_event", "action_erase_events", "action_get_events"],
+	"Input": ["is_action_pressed", "parse_input_event", "get_connected_joypads"],
 	"Camera2D": ["make_current"],
 	"TileMapLayer": ["set_cell", "erase_cell", "get_cell_source_id", "get_cell_atlas_coords", "get_used_cells",
 		"update_internals", "map_to_local", "local_to_map", "clear"],
 	"AudioStreamPlayer": ["play"],
-	"Control": ["add_theme_font_size_override", "add_theme_color_override", "add_theme_constant_override"],
+	"Control": ["add_theme_font_size_override", "add_theme_color_override", "add_theme_constant_override", "grab_focus", "has_focus", "release_focus"],
 	# Phase 2(チェックポイントの写し・面の一覧・物の形)
+	"Font": ["has_char"],
 	"Object": ["get_property_list", "get_script", "set", "get"],
-	"DirAccess": ["get_directories_at", "get_files_at"],
+	"DirAccess": ["get_directories_at", "get_files_at", "remove_absolute", "rename_absolute"],
 	"CanvasItem": ["draw_line", "draw_rect", "draw_circle", "draw_arc", "queue_redraw", "get_viewport_rect", "draw_colored_polygon", "draw_polyline"],
+	# Phase 3(画面・保存・設定・自動の一時停止・キーの割り当て・字体)
+	"Viewport": ["push_input", "gui_get_focus_owner", "set_input_as_handled"],
+	"AudioServer": ["set_bus_volume_db", "set_bus_mute", "get_bus_volume_db"],
+	"InputEvent": ["is_action_pressed", "is_action_released", "is_action"],
+	"InputEventAction": ["set_action", "set_pressed"],
+	"ColorRect": ["set_color"],
 }
 const PROPS := {
 	"AnimatedSprite2D": ["sprite_frames", "centered", "offset", "flip_h", "frame", "animation"],
@@ -56,11 +63,19 @@ const PROPS := {
 	"AudioStreamPlayer": ["stream", "volume_db"],
 	"CanvasItem": ["modulate"],
 	"Label": ["text", "horizontal_alignment", "size", "position"],
+	"Button": ["text", "disabled", "focus_mode", "alignment"],
+	"Control": ["focus_neighbor_top", "focus_neighbor_bottom", "focus_neighbor_left", "focus_neighbor_right", "theme", "mouse_filter"],
+	"Theme": ["default_font", "default_font_size"],
+	"FontFile": ["data"],
+	"InputEventAction": ["action", "pressed"],
+	"CanvasLayer": ["layer"],
 }
 const SIGNALS := {
 	"AnimatedSprite2D": ["frame_changed"],
 	"Timer": ["timeout"],
 	"CPUParticles2D": ["finished"],
+	"Input": ["joy_connection_changed"],
+	"BaseButton": ["pressed"],
 }
 
 
@@ -82,6 +97,15 @@ func _initialize() -> void:
 			if not ClassDB.class_has_signal(cls, s):
 				print("MISSING signal %s.%s" % [cls, s])
 				missing += 1
+	# 定数と設定(Phase 3): 窓のフォーカスが外れた通知・既定の字体の設定・既定の ui_accept の中身
+	if not ClassDB.class_has_integer_constant("Node", "NOTIFICATION_APPLICATION_FOCUS_OUT"):
+		print("MISSING constant Node.NOTIFICATION_APPLICATION_FOCUS_OUT")
+		missing += 1
+	if not ProjectSettings.has_setting("gui/theme/custom_font"):
+		print("MISSING setting gui/theme/custom_font")
+		missing += 1
+	var accept := InputMap.action_get_events("ui_accept").map(func(e: InputEvent) -> String: return e.as_text())
+	print("ui_accept の既定: %s" % [accept])
 	print("Godot %s" % Engine.get_version_info()["string"])
 	if missing == 0:
 		print("API_OK")

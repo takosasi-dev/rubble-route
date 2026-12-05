@@ -242,6 +242,15 @@ func tick(grid: Grid, zone: Rect2i, events: Array) -> Dictionary:
 	return {"moved": moved, "landed": landed}
 
 
+## 落ちている塊を全部、今の位置で砕いて破片にする(ボスに当たった塊。tile_broken を出す。宝石は world が出す)。
+func shatter(c: Chunk, events: Array) -> void:
+	var t := float(B.TILE_PX)
+	for i in range(0, c.cells.size(), 4):
+		events.append({"type": "tile_broken", "x": c.cells[i], "y": int(round((c.cells[i + 1] * t + c.off) / t)), "mat": c.cells[i + 2],
+			"gem": Grid.gem_of(c.cells[i + 3])})
+	list.erase(c)
+
+
 ## 出口の周りに掛かったマスを消して破片にする(INV-6)。
 func _drop_in_zone(c: Chunk, zone: Rect2i, events: Array) -> void:
 	var t := float(B.TILE_PX)

@@ -1,20 +1,24 @@
-{ "version": 1, "id": "1-1", "terrain": "1.png",
-  "player_start": [3, 13], "exit": [256, 13],
+{
+  "version": 1,
+  "id": "1-1",
+  "terrain": "1.png",
+  "player_start": [3, 13],
+  "exit": [124, 13],
   "enemies": [
-    { "kind": "walker", "cell": [70, 15], "static": true },
-    { "kind": "digger", "cell": [174, 13] },
-    { "kind": "bat", "cell": [190, 10] },
-    { "kind": "turret", "cell": [205, 12], "facing": -1 },
-    { "kind": "armored", "cell": [226, 15] },
-    { "kind": "bomber", "cell": [250, 13] }
+    {"kind": "walker", "cell": [70, 15], "static": true}
   ],
-  "chunk_safe_x": [ [30, 50] ],
-  "barrels": [ [145, 13], [147, 13] ],
+  "barrels": [],
   "gems": [
-    { "id": 1, "cell": [124, 13], "buried": true },
-    { "id": 2, "cell": [169, 13], "buried": true },
-    { "id": 3, "cell": [186, 12], "buried": false },
-    { "id": 4, "cell": [176, 11], "buried": true }
+    {"id": 1, "cell": [8, 12], "buried": true},
+    {"id": 2, "cell": [70, 11], "buried": true},
+    {"id": 3, "cell": [97, 10], "buried": true}
   ],
-  "checkpoints": [ [121, 13], [141, 13], [161, 13], [181, 13], [197, 13], [215, 13], [237, 13] ],
-  "grade": { "par_seconds": 240 } }
+  "checkpoints": [
+    [58, 13],
+    [88, 13]
+  ],
+  "chunk_safe_x": [
+    [30, 50]
+  ],
+  "grade": {"par_seconds": 120}
+}

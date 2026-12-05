@@ -1,26 +1,29 @@
-# でたらめに壊す試験を 1-1 で種 1〜100(AC-6・AC-7・AC-8・INV-6)。400 × 36 の 1000 回(R-2・AC-10)は slow_fuzz.gd。
-# 時間はここでは見ない(1-1 は小さい)。決まりが 1 つでも破れたら、どの種かを出して落とす。
+# でたらめに壊す試験を、区域 1 の全部の面(5 面とボス)で種 1〜SEEDS(AC-6・AC-7・AC-8・INV-6)。400 × 36 の 1000 回と面ごとの重さ(R-2・AC-10)は slow_fuzz.gd。
+# 時間はここでは見ない。決まりが 1 つでも破れたら、どの面のどの種かを出して落とす。
 extends "res://tests/suite.gd"
 
 const B := preload("res://core/balance.gd")
 const Fuzz := preload("res://tests/fuzz.gd")
 const StageStore := preload("res://core/stage_store.gd")
 const HITS := 150
+const SEEDS := 20
 
 
-func test_fuzz_1_1_seeds_1_to_100() -> bool:
-	var stage: Dictionary = StageStore.load_stage(B.PHASE1_STAGE)["stage"]
-	var falls := 0
-	var max_flood := 0
-	for s in range(1, 101):
-		var r := Fuzz.run(stage, s, HITS)
-		errors.append_array(r["errors"])
-		max_flood = maxi(max_flood, r["max_flood"])
-		falls += r["events"].filter(func(e: Dictionary) -> bool: return e["type"] == "chunk_fall").size()
-		if errors.size() > 10:
-			break
-	print("FUZZ 1-1 種 1〜100 × %d 回: 塊が落ちた %d 回、1 回の探索の最大 %d マス(上限 %d)" % [HITS, falls, max_flood, B.FLOOD_LIMIT])
-	ok(falls > 100, "試験で塊が十分に落ちている: %d" % falls)
+func test_fuzz_area1_every_stage() -> bool:
+	for s: Dictionary in StageStore.areas()[0]["stages"]:
+		var stage: Dictionary = StageStore.load_stage(s["path"])["stage"]
+		var falls := 0
+		var max_flood := 0
+		for seed_value in range(1, SEEDS + 1):
+			var r := Fuzz.run(stage, seed_value, HITS)
+			for e: String in r["errors"]:
+				errors.append("%s: %s" % [s["id"], e])
+			max_flood = maxi(max_flood, r["max_flood"])
+			falls += r["events"].filter(func(e: Dictionary) -> bool: return e["type"] == "chunk_fall").size()
+			if errors.size() > 10:
+				return true
+		print("FUZZ %s 種 1〜%d × %d 回: 塊が落ちた %d 回、1 回の探索の最大 %d マス(上限 %d)" % [s["id"], SEEDS, HITS, falls, max_flood, B.FLOOD_LIMIT])
+		ok(falls >= 10, "%s: 試験で塊が落ちている: %d" % [s["id"], falls])
 	return true
 
 

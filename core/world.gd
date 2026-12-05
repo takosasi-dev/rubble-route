@@ -1,5 +1,6 @@
 # 1 面の全状態と step()(仕様書 §9.2・§9.3)。1 tick の順: やり直し → ヒットストップ(入力の立ち上がりは貯める)→ ガラスの割れ広がり → 樽 → 自分 → 叩いた傷 →
-# 敵 → 弾 → 塊 → 潰す・当たる → 着地(下のガラスが割れる)→ 支えの数え直し → 宝石 → チェックポイント → 出口と評価。マスを壊す道は _damage_cells の 1 本だけ。
+# 敵 → 弾 → 塊 → 潰す・当たる(ボスに当たった塊は砕ける)→ 着地(下のガラスが割れる)→ 支えの数え直し → 宝石 → チェックポイント → 出口と評価。
+# マスを壊す道は _damage_cells の 1 本だけ。マスを足す道はボスがぶつかった時の吊り岩の戻し(_refill)だけ。出口はボスが居る間は開かない。
 # ui は snapshot() と events() を見て描くだけ(マス目は grid_dump() と tile_changed で写す INV-2)。当たり・体力・状態はここだけが決める。乱数は core/rng.gd だけ。
 extends RefCounted
 
@@ -48,6 +49,7 @@ var _down_ticks := 0
 var _save: Dictionary  # 最後のチェックポイント(か最初)の写し(FR-15)
 var _fall_cols := {}  # 列 → その列に掛かる落ちている塊(collides の下調べ。敵と樽が毎 tick 何度も呼ぶので、塊の全部を見ない)
 var _fall_dirty := true  # 塊が動いた(chunks.tick・やり直し)ら作り直す
+var _refill: Array = []  # 面の json の refill(Rect2i)。ボスがぶつかると、この中の最初の地形のマスを戻す
 
 
 func _init(stage_data: Dictionary, seed_value: int) -> void:
@@ -68,6 +70,7 @@ func _init(stage_data: Dictionary, seed_value: int) -> void:
 		free_gems.append({"id": g["id"], "pos": _center(g["cell"])})
 	gems_total = stage.get("gems_total", 0)
 	checkpoints = stage.get("checkpoints", [])
+	_refill = stage.get("refill", [])
 	player.pos = _feet(stage["player_start"])
 	_save = _save_state(stage["player_start"])
 
@@ -278,7 +281,7 @@ func step(inp: Dictionary) -> void:
 		player.down = true
 		_state = "down"
 		_down_ticks = 0
-	if _state == "play" and player.grounded and int(floorf(player.pos.x / B.TILE_PX)) == exit_cell.x \
+	if _state == "play" and player.grounded and not boss_alive() and int(floorf(player.pos.x / B.TILE_PX)) == exit_cell.x \
 			and int(floorf((player.pos.y - 1.0) / B.TILE_PX)) == exit_cell.y:
 		_clear()
 	hitstop_left = hs
@@ -394,6 +397,10 @@ func _crush_and_hurt(c: Chunks.Chunk) -> void:
 	for e: Enemies.Enemy in enemies.duplicate():
 		var er := e.rect()
 		if er.intersects(bb) and _hits_chunk(er, c):
+			if e.is_boss():
+				if chunks.list.has(c):  # 着地した後の塊では削らない
+					_boss_hit(e, c)
+				return
 			c.crushed += 1
 			_events.append({"type": "crush", "enemy": e.id, "by_chunk": c.id})
 			_defeat(e, "crush")
@@ -451,6 +458,20 @@ func _hurt(dir: float, knock: bool) -> void:
 		player.grounded = false
 
 
+## 落ちている塊がボスに当たった: 体力 −1、塊は砕けて破片になる(1 つの塊で削るのは 1 回。塊でボスを埋めない)。
+func _boss_hit(e: Enemies.Enemy, c: Chunks.Chunk) -> void:
+	chunks.shatter(c, _events)
+	_fall_dirty = true
+	e.hp -= 1
+	_events.append({"type": "boss_hit", "enemy": e.id, "hp": maxi(e.hp, 0), "x": e.pos.x, "y": e.pos.y - e.size().y / 2.0})
+	if e.hp <= 0:
+		_defeat(e, "crush")
+
+
+func boss_alive() -> bool:
+	return enemies.any(func(e: Enemies.Enemy) -> bool: return e.is_boss())
+
+
 func _defeat(e: Enemies.Enemy, by: String) -> void:
 	enemies.erase(e)
 	_events.append({"type": "enemy_down", "enemy": e.id, "kind": e.kind, "by": by})
@@ -460,6 +481,33 @@ func _defeat(e: Enemies.Enemy, by: String) -> void:
 
 func enemy_warn(e: Enemies.Enemy) -> void:
 	_events.append({"type": "enemy_warn", "enemy": e.id, "kind": e.kind})
+
+
+## ボスが壁・柱にぶつかった。揺れの events を出し、refill の中の空いたマスに最初の地形を戻す(吊り岩の補充。落とせる塊が尽きて詰まない)。
+## 自分・敵・樽・落ちている塊・揺れている塊に重なるマスは戻さない。戻したマスは支えを数え直す(支えが無ければ揺れてから落ちる)。
+func boss_bump(e: Enemies.Enemy) -> void:
+	_events.append({"type": "boss_bump", "enemy": e.id})
+	var t := float(B.TILE_PX)
+	var init: PackedByteArray = stage["cells"]
+	var back: Array = []
+	for r: Rect2i in _refill:
+		for y in range(r.position.y, r.end.y):
+			for x in range(r.position.x, r.end.x):
+				var i := (y * grid.w + x) * 2
+				if not Grid.breakable(init[i]) or grid.mat(x, y) != Grid.EMPTY or chunks.occ_at(x, y) > 0:
+					continue
+				var cr := Rect2(x * t, y * t, t, t)
+				if collides(cr) or cr.intersects(player.rect()) or enemies.any(func(o: Enemies.Enemy) -> bool: return o.rect().intersects(cr)) \
+						or barrels.any(func(b: Dictionary) -> bool: return _barrel_rect(b).intersects(cr)):
+					continue
+				grid.set_cell(x, y, init[i], init[i + 1])
+				_events.append(Chunks.changed(x, y, init[i], init[i + 1]))
+				back.append(Vector2i(x, y))
+	if back.is_empty():
+		return
+	_events.append({"type": "refill", "count": back.size()})
+	for idx: PackedInt32Array in support.find_unsupported(grid, back):
+		chunks.cut(grid, idx, _events)
 
 
 func dig(cell: Vector2i) -> void:
@@ -534,7 +582,7 @@ func _explode(b: Dictionary) -> void:
 	_damage_cells(cells, B.BARREL_DAMAGE, true)  # 金属と岩盤は grid.hit が壊さない(INV-3)
 	var reach := (rad + 0.5) * t
 	for e: Enemies.Enemy in enemies.duplicate():
-		if e.kind != "armored" and _near(e.rect(), c, reach):  # armored は崩れでしか倒れない(§9.9)
+		if not e.blast_immune() and _near(e.rect(), c, reach):  # armored とボスは崩れでしか倒れない(§9.9)
 			_defeat(e, "explode")
 	if not player.down and _near(player.rect(), c, reach):
 		_hurt(signf(player.pos.x - c.x), true)
@@ -614,6 +662,7 @@ func _respawn() -> void:
 	enemies = st["enemies"].map(_clone)
 	for e: Enemies.Enemy in enemies:
 		e.tell = 0  # 予兆の途中で写した敵も、戻ったら予兆から出し直す(予兆の最短を守る)
+		e.charging = false
 	barrels = st["barrels"].duplicate(true).filter(func(b: Dictionary) -> bool: return not b["thrown"])  # 飛んでいる樽は弾と同じく消す
 	free_gems = st["free_gems"].duplicate(true)
 	gems_taken = st["taken"].duplicate()
@@ -649,7 +698,8 @@ func snapshot() -> Dictionary:
 		cs.append({"id": c.id, "cells": cells, "offset_y": c.off, "state": "warn" if c.state == Chunks.WARN else "fall", "warn_left": c.warn_left})
 	var es: Array = []
 	for e: Enemies.Enemy in enemies:
-		es.append({"id": e.id, "kind": e.kind, "pos": e.pos, "facing": e.facing, "hp": e.hp, "tell": e.tell, "attached": e.attached})
+		es.append({"id": e.id, "kind": e.kind, "pos": e.pos, "facing": e.facing, "hp": e.hp, "tell": e.tell, "attached": e.attached,
+			"charging": e.charging, "stun": e.stun})
 	var bs: Array = []
 	for b: Dictionary in barrels:
 		bs.append({"id": b["id"], "pos": b["pos"], "thrown": b["thrown"], "fuse": b["fuse"]})
@@ -659,4 +709,5 @@ func snapshot() -> Dictionary:
 		"chunks": cs, "enemies": es, "barrels": bs, "shots": shots.map(func(s: Dictionary) -> Vector2: return s["pos"]),
 		"gems": free_gems.duplicate(true), "gems_left": gems_total - gems_taken.size(), "gems_total": gems_total,
 		"checkpoints": checkpoints, "checkpoint": cp_index, "tick": tick, "hitstop_left": hitstop_left, "state": _state,
+		"exit_open": not boss_alive(),
 	}

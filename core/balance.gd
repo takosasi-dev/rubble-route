@@ -22,6 +22,14 @@ const HITSTOP_MAX := 12
 const SHAKE_PER_CELL := 0.4  # 着地の揺れ(px / マス)
 const PLAYER_HP := 5
 
+# --- 面の作りの決まり(R-2 の判断「面の作りで避ける」、2026-12-05。stage_store.check_rules と tools/check_stages.gd が止める) ---
+const STAGE_MAX_W := 400  # 面の大きさの上限(仕様書 §4 の 2)
+const STAGE_MAX_H := 36
+const STAGE_MAX_ENEMIES := 24  # 1 面に置ける敵の数(ボスも 1 と数える)
+const STAGE_MAX_BARRELS := 12  # 1 面に置ける樽の数(bomber が投げる樽は数えない)
+const SUPPORT_MAX_STEPS := 26  # どの壊せるマスからも、壊せるマスを伝ってこの歩数以内に金属か岩盤がある(金属の無い大きな面を作らない)。
+# 26 は Phase 2 の測りから: 400 × 36 の試しの地形で、金属 4% は 20〜26 歩で 1 step の最大 2 ms 以下、金属なしは 48〜52 歩で 6〜8 ms
+
 # --- 材料(仕様書 §9.4)。添字 = 材料の番号 ---
 const DURABILITY := [0, 1, 2, 2, 1, 0, 0]  # 0 空 / 1 土 / 2 れんが / 3 石 / 4 ガラス / 5 金属 / 6 岩盤(5・6 は壊れない)
 # 面の png の色(小文字の rrggbb)→ 材料。表に無い色は読み込まない(§9.7)
@@ -54,6 +62,7 @@ const WALKER_HP := 2  # 叩いて 2 回(§9.9)
 const ENEMY_SIZE := {
 	"walker": Vector2(32, 36), "digger": Vector2(32, 30), "bat": Vector2(30, 22),
 	"turret": Vector2(30, 30), "armored": Vector2(34, 36), "bomber": Vector2(30, 40),
+	"boss_1": Vector2(118, 76),  # 3 マス弱 × 2 マス弱。吊り岩(下の端が床から 2 マス上)の下をくぐれる高さ
 }
 # 叩いて倒れるまでの回数(溜め叩きは 2 回分)。無い種類は叩いても倒れない(turret は叩けない、armored は崩れでしか倒れない §9.9)
 const ENEMY_HP := {"walker": WALKER_HP, "digger": 1, "bat": 1, "bomber": 1}
@@ -78,6 +87,16 @@ const BOMBER_TELEGRAPH_TICKS := 60  # 投げる前に振りかぶる長さ(予�
 const BOMBER_COOLDOWN_TICKS := 200
 const BOMBER_THROW_VY := 700.0  # 投げる上向きの速さ。横の速さは、同じ高さに戻るまでに自分の所へ届くように決める
 const BOMBER_THROW_MAX_VX := 500.0
+
+# --- ボス 1(区域 1。担当の案、2026-12-05。仕様書 §9.9「崩れを当てて削る」。依頼者が後で変えられるように値はここ) ---
+const BOSS1_HP := 3  # 落ちてきた塊が 1 回当たるごとに 1 減る(叩く・樽では減らない)
+const BOSS1_WALK_SPEED := 45.0
+const BOSS1_RANGE_CELLS := 16  # 自分がこの列の数より近く、上下 BOSS1_RANGE_ROWS 段の中に居ると突進の予兆を出す
+const BOSS1_RANGE_ROWS := 3
+const BOSS1_TELEGRAPH_TICKS := 72  # 突進の前に光る長さ(予兆。0.6 秒)
+const BOSS1_CHARGE_SPEED := 420.0
+const BOSS1_STUN_TICKS := 240  # 壁・柱にぶつかってふらつく長さ(2 秒)。この間に吊り岩を落とす
+const BOSS1_COOLDOWN_TICKS := 60  # ふらつきが明けてから、次の予兆までの最短
 
 # --- 樽(FR-6。仮) ---
 const BARREL_RADIUS_CELLS := 2  # 爆発の半径(マス。§9.11)
@@ -107,5 +126,19 @@ const LAND_DB_PER_CELL := 0.3  # 着地の音を塊の大きさで大きくす�
 const LAND_DB_MAX := 6.0
 const CHECKPOINT_NOTE_MS := 1200  # 旗に触れた時の「チェックポイント」の文字を出しておく長さ
 const SMOKE_STEPS_PER_FRAME := 2000  # --smoke は時計を待たずに進める
-const PHASE1_STAGE := "res://data/stages/1/1.json"
-const PHASE1_REPLAY := "res://data/replays/1-1.json"
+const SMOKE_BOSS_STEPS_PER_FRAME := 30  # ボスの面は 1 フレームずつ描く(絵の道を通す)
+# --- 画面・保存・設定(Phase 3) ---
+const SAVE_PATH := "user://save.json"
+const SMOKE_SAVE_PATH := "user://smoke_save.json"  # --smoke は本物の保存に書かない(最初に消す)
+const VOLUME_STEPS := [0.0, 0.25, 0.5, 0.75, 1.0]  # 音量の段(主の出口の大きさ)
+const DEFAULT_VOLUME := 3
+const SHAKE_STEPS := [0.0, 0.5, 1.0]  # 揺れ: なし・半分・普通(共通 §4)
+const DEFAULT_SHAKE := 2
+const REMAP_ACTIONS := ["move_left", "move_right", "aim_up", "aim_down", "jump", "smash", "restart"]  # キーを変えられる動作(一時停止は Esc のまま)
+const CLEAR_WAIT_MS := 1500  # 出口に着いてから結果の画面に移るまで
+const FADE_MS := 200
+const RESULT_INPUT_DELAY_MS := 600  # 結果の画面が出てから、ボタンを受けるまで(跳ぶの連打で押さない)
+const SMOKE_STAGE := "res://data/stages/1/1.json"
+const SMOKE_BOSS_STAGE := "res://data/stages/1/boss.json"
+const SMOKE_BOSS_REPLAY := "res://data/replays/1-B.json"
+const SMOKE_REPLAY := "res://data/replays/1-1.json"

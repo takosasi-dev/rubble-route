@@ -1,0 +1,26 @@
+{
+  "version": 1,
+  "id": "1-4",
+  "terrain": "4.png",
+  "player_start": [3, 13],
+  "exit": [95, 13],
+  "enemies": [
+    {"kind": "turret", "cell": [57, 11], "facing": -1},
+    {"kind": "turret", "cell": [70, 11], "facing": -1},
+    {"kind": "turret", "cell": [16, 12], "facing": -1},
+    {"kind": "bomber", "cell": [89, 13]},
+    {"kind": "armored", "cell": [37, 15]}
+  ],
+  "barrels": [],
+  "gems": [
+    {"id": 1, "cell": [39, 15]},
+    {"id": 2, "cell": [62, 11]},
+    {"id": 3, "cell": [82, 12], "buried": true}
+  ],
+  "checkpoints": [
+    [30, 13],
+    [50, 13],
+    [75, 13]
+  ],
+  "grade": {"par_seconds": 150}
+}

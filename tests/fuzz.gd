@@ -13,7 +13,7 @@ const Reach := preload("res://core/reach_check.gd")
 
 const IDLE := {"x": 0, "up": false, "down": false, "jump": false, "smash": false}
 const SETTLE_TICKS := 3000
-const ENEMIES := 60  # 400 × 36 の試しの地形に置く敵の数(Phase 2。6 種を順に)
+const ENEMIES := 60  # 400 × 36 の試しの地形に置こうとする敵の数(Phase 2。6 種を順に)。空いていないマスは飛ばすので、実際は敵 15〜31・樽 10〜16
 const BARRELS := 40
 
 
@@ -70,8 +70,12 @@ static func run(stage: Dictionary, seed_value: int, hits: int) -> Dictionary:
 	if not Reach.reachable(w.grid, stage["player_start"], stage["exit"]):
 		errors.append("種 %d: 壊せるマスを空にして出口に届かない(AC-7)" % seed_value)
 	var broken := log.filter(func(e: Dictionary) -> bool: return e["type"] == "tile_broken").size()
-	if w.chunks.list.is_empty() and _breakable(w.grid) + broken != breakable0:
-		errors.append("種 %d: 壊せるマスの数が合わない(始め %d、終わり %d + 壊れた %d)。着地・まとめ・戻しで上書きか消え" % [seed_value, breakable0, _breakable(w.grid), broken])
+	var refilled := 0  # ボスがぶつかって戻した吊り岩のマス(マスを足す道はこれだけ)
+	for e: Dictionary in log:
+		if e["type"] == "refill":
+			refilled += int(e["count"])
+	if w.chunks.list.is_empty() and _breakable(w.grid) + broken != breakable0 + refilled:
+		errors.append("種 %d: 壊せるマスの数が合わない(始め %d + 戻した %d、終わり %d + 壊れた %d)。着地・まとめ・戻しで上書きか消え" % [seed_value, breakable0, refilled, _breakable(w.grid), broken])
 	if log.any(func(e: Dictionary) -> bool: return e["type"] == "respawn"):
 		errors.append("種 %d: 巻き戻しが起きた(fuzz では倒れないはず)" % seed_value)
 	if w.chunks.landed_unsupported > 0:

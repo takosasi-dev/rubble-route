@@ -1,5 +1,6 @@
-# 1-1 を通しで遊ぶ bot(入力の列を作る): 右へ歩き、前に倒せる敵か樽が居れば叩き、前のマスが壊せるなら叩く(石は溜め叩き)。塊が揺れて・落ちている間は待つ。
-# 進めなくなったら跳ぶ。最初のチェックポイント(区間 5)の後に 1 回だけ restart を長押しして、地形の巻き戻しを通す。倒れたら core が戻すのを待つ。
+# 区域 1 の面を通しで遊ぶ bot(入力の列を作る): 右へ歩き、前に倒せる敵か樽が居れば叩き、前のマスが壊せるなら叩く(石は溜め叩き)。塊が揺れて・落ちている間は待つ。
+# 進めなくなったら跳ぶ。最初のチェックポイントの後に 1 回だけ restart を長押しして、地形の巻き戻しを通す。倒れたら core が戻すのを待つ。
+# ボスの面(play_boss): 左の柱に乗って待ち、ボスが柱にぶつかってふらついたら、上を叩いて導火線を割り、吊り岩を落とす。倒したら右へ歩いて出口へ。
 # 押した入力は world.bits_from_input で記録し、tests/make_replay.gd が data/replays/1-1.json に書く。
 extends RefCounted
 
@@ -76,3 +77,53 @@ static func _target_in_front(world: World, r: Rect2) -> bool:
 		if b["fuse"] == 0 and not b["thrown"] and World._barrel_rect(b).intersects(r):
 			return true
 	return false
+
+
+## ボスの面(1-B)。返す物は play と同じ。
+static func play_boss(world: World, max_ticks: int) -> Dictionary:
+	var inputs: Array = []
+	var log: Array = []
+	var t := float(B.TILE_PX)
+	var tap := 0
+	var still := 0
+	var jump_hold := 0
+	var last_x := world.player.pos.x
+	for i in max_ticks:
+		if world.state() == "clear":
+			break
+		var inp := {"x": 0, "up": false, "down": false, "jump": false, "smash": false, "restart": false}
+		var p := world.player
+		var boss: RefCounted = null
+		for e: RefCounted in world.enemies:
+			if e.is_boss():
+				boss = e
+		if boss != null:
+			if not p.grounded or p.pos.y > 12.5 * t:  # 左の柱(列 3)の上へ
+				inp["x"] = 1 if p.pos.x < 3.5 * t else -1
+				inp["jump"] = p.pos.x > 1.5 * t and i % 40 < 30
+			elif p.pos.x > 3.75 * t or p.pos.x < 3.25 * t:  # 柱の真ん中に立つ(上を叩くと列 3 の導火線に当たる)
+				inp["x"] = -1 if p.pos.x > 3.5 * t else 1
+			elif tap > 0:
+				tap -= 1
+				inp["up"] = true
+				inp["smash"] = tap > 0
+			elif boss.stun > 0 and world.chunks.list.is_empty() and p.smash_cd == 0 and world.grid.mat(3, 9) == Grid.GLASS:
+				tap = 2
+				inp["up"] = true
+				inp["smash"] = true
+		else:
+			inp["x"] = 1
+			if jump_hold > 0:
+				jump_hold -= 1
+				inp["jump"] = true
+			elif still > 20:
+				jump_hold = 40
+				still = 0
+		world.step(inp)
+		inputs.append(inp)
+		for e: Dictionary in world.events():
+			e["tick"] = world.tick
+			log.append(e)
+		still = still + 1 if absf(world.player.pos.x - last_x) < 0.5 and inp["x"] != 0 else 0
+		last_x = world.player.pos.x
+	return {"inputs": inputs, "events": log}

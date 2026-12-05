@@ -1,11 +1,21 @@
-# 画面の決まり(共通 §4): 揺れ 0 ならカメラが動かない・白い光を切ったら重ねない。fx だけと、本物の画面(ui/main.tscn)に記録を流しての両方で確かめる。
+# 画面の決まり(共通 §4): 揺れ 0 ならカメラが動かない・白い光を切ったら重ねない。fx だけと、本物の面の画面(ui/play.gd)に記録を流しての両方で確かめる。
 # 普段の値では揺れも光も出ることも確かめる(確かめが空振りしていないこと)。音は鳴らさない(窓なしは音の出口が無い)。
 extends "res://tests/suite.gd"
 
 const B := preload("res://core/balance.gd")
 const Fx := preload("res://ui/fx.gd")
 const World := preload("res://core/world.gd")
-const MainScene := preload("res://ui/main.tscn")
+const Play := preload("res://ui/play.gd")
+const Main := preload("res://ui/main.gd")
+const INFO := {"id": "1-1", "path": B.SMOKE_STAGE, "boss": false}
+
+
+func _new_play() -> Play:
+	Main.register_inputs()
+	var play := Play.new()
+	(Engine.get_main_loop() as SceneTree).root.add_child(play)
+	play.start(INFO)
+	return play
 
 
 func test_fx_shake_zero_and_flash_off() -> bool:
@@ -33,11 +43,10 @@ func test_fx_shake_zero_and_flash_off() -> bool:
 
 ## 本物の画面に記録を流す。各 10 tick ごとにカメラの揺れと光の数を集める。
 func _run_main(shake: float, flash: bool) -> Dictionary:
-	var main: Node2D = MainScene.instantiate()
-	(Engine.get_main_loop() as SceneTree).root.add_child(main)
+	var main := _new_play()
 	main.fx.shake_scale = shake
 	main.fx.flash_on = flash
-	var doc: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(B.PHASE1_REPLAY))
+	var doc: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(B.SMOKE_REPLAY))
 	var offsets := 0
 	var flashes := 0
 	var i := 0
@@ -68,8 +77,7 @@ func test_main_scene_shake_zero_and_flash_off() -> bool:
 
 func test_real_time_input_and_restart() -> bool:
 	# 依頼者が遊ぶ道(_process の時計・InputMap・restart の長押し)を、Input.action_press で通す
-	var main: Node2D = MainScene.instantiate()
-	(Engine.get_main_loop() as SceneTree).root.add_child(main)
+	var main := _new_play()
 	var x0: float = main.world.player.pos.x
 	Input.action_press("move_right")
 	for i in 60:
