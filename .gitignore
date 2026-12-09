@@ -15,3 +15,6 @@
 Thumbs.db
 .vscode/
 __pycache__/
+
+# BGM(tools/gen_bgm.py が作る。tools/gd.py が test・export の前に、無ければ作る)
+/assets/bgm/

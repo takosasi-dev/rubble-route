@@ -239,7 +239,7 @@ func step(inp: Dictionary) -> void:
 	for e: Enemies.Enemy in enemies.duplicate():  # update の中で消える敵は自分だけ(_defeat は下で呼ぶ)
 		if e.update(self):
 			_defeat(e, "fall")  # 壁を失った turret が落ちて着地した(§9.9)
-		elif not player.down and e.rect().intersects(player.rect()):
+		elif not player.down and e.solid() and e.rect().intersects(player.rect()):
 			_hurt(signf(player.pos.x - e.pos.x), true)
 	_update_shots()
 	var res := chunks.tick(grid, zone, _events)
@@ -304,7 +304,7 @@ func _do_smash(s: Dictionary) -> int:
 	var hit := _damage_cells(s["cells"], amount, charged)
 	var rect: Rect2 = s["rect"]
 	for e: Enemies.Enemy in enemies.duplicate():
-		if not e.rect().intersects(rect):
+		if not e.solid() or not e.rect().intersects(rect):
 			continue
 		if e.smash_immune():
 			_events.append({"type": "enemy_block", "enemy": e.id})  # turret は叩けない・armored は叩いても倒れない
@@ -396,7 +396,7 @@ func _crush_and_hurt(c: Chunks.Chunk) -> void:
 	var bb := c.bbox()  # 外枠で先に外す(落ちている塊ごとに敵と樽の全部を見るので)
 	for e: Enemies.Enemy in enemies.duplicate():
 		var er := e.rect()
-		if er.intersects(bb) and _hits_chunk(er, c):
+		if e.solid() and er.intersects(bb) and _hits_chunk(er, c):
 			if e.is_boss():
 				if chunks.list.has(c):  # 着地した後の塊では削らない
 					_boss_hit(e, c)
@@ -510,8 +510,32 @@ func boss_bump(e: Enemies.Enemy) -> void:
 		chunks.cut(grid, idx, _events)
 
 
+## boss_2 が降りた: ぶつかった時と同じ揺れと吊り岩の戻し。同じ床に立っている自分(BOSS2_SHOCK_CELLS 列の中)に地面の揺れが当たる(跳ぶか柱に乗ればよける)。
+func boss_land(e: Enemies.Enemy) -> void:
+	boss_bump(e)
+	var t := float(B.TILE_PX)
+	if not player.down and player.grounded and absf(player.pos.y - e.pos.y) < t / 2.0 \
+			and absf(player.pos.x - e.pos.x) <= B.BOSS2_SHOCK_CELLS * t:
+		_hurt(signf(player.pos.x - e.pos.x), true)
+
+
+## ボスの動きの events(boss_leap・boss_dive・boss_emerge)。
+func boss_event(e: Enemies.Enemy, type: String) -> void:
+	_events.append({"type": type, "enemy": e.id, "x": e.pos.x, "y": e.pos.y})
+
+
 func dig(cell: Vector2i) -> void:
 	_damage_cells([cell], 1, false)
+
+
+## boss_4 が前の壊せるマスを掘り抜く(石も 1 回で壊れる)。
+func drill(cells: Array) -> void:
+	_damage_cells(cells, B.BOSS4_DRILL_DAMAGE, true)
+
+
+## マス目か揺れている塊にあるマスの材料(敵が前を見る)。
+func mat_at(c: Vector2i) -> int:
+	return _mat_at(c)
 
 
 func spawn_shot(e: Enemies.Enemy, pos: Vector2, vel: Vector2) -> void:
@@ -699,7 +723,7 @@ func snapshot() -> Dictionary:
 	var es: Array = []
 	for e: Enemies.Enemy in enemies:
 		es.append({"id": e.id, "kind": e.kind, "pos": e.pos, "facing": e.facing, "hp": e.hp, "tell": e.tell, "attached": e.attached,
-			"charging": e.charging, "stun": e.stun})
+			"charging": e.charging, "stun": e.stun, "under": e.under})
 	var bs: Array = []
 	for b: Dictionary in barrels:
 		bs.append({"id": b["id"], "pos": b["pos"], "thrown": b["thrown"], "fuse": b["fuse"]})

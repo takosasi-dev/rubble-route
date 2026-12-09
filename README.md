@@ -1,7 +1,7 @@
 # RubbleRoute(仮称)
 
-> **開発の状況: Phase 3(区域 1 の 5 面とボス、画面一式、保存・設定)。名前は仮称。**
-> タイトル → 区域選択 → 面 → 結果の流れで、区域 1(5 面とボス)を通しで遊べます。設定(音量・画面の揺れ・白い光・キーの割り当て)と記録は保存されます。区域 2〜4 は Phase 4。絵は自分以外まだ仮の色と図形、音も仮です。
+> **開発の状況: Phase 4(区域 1〜4 の各 5 面とボス 4 体、区域ごとの BGM)。名前は仮称。**
+> タイトル → 区域選択 → 面 → 結果の流れで、区域 1〜4(各 5 面とボス)を通しで遊べます。ボスの面を出ると次の区域が開きます。設定(音量・画面の揺れ・白い光・キーの割り当て)と記録は保存されます。絵は自分以外まだ仮の色と図形、効果音も仮です(作り込みは Phase 5)。
 
 壁も床もマス目でできていて、ハンマーで壊せる横スクロールのアクションゲーム。支えを失った塊は揺れてから崩れ落ち、下の敵を潰す。壊して道・近道・隠し部屋を作りながら出口を目指す。Windows 用。絵は Blender の台本で作る。
 
@@ -62,6 +62,18 @@
 - ボスが壁や柱にぶつかるたびに、落とした岩と導火線は元に戻る(落とせる岩が尽きない)。
 - ボスが居る間は出口に格子が掛かっていて出られない。値は core/balance.gd の BOSS1_*。
 
+## ボス 2〜4(区域 2〜4。担当の案。形だけの仮の絵)
+
+部屋の形はボス 1 と同じ(左右の金属の柱と、ガラスの導火線で吊った岩)。どのボスも**落ちてきた塊が当たった時だけ**削れ、叩いても樽でも減らない。柱の上は攻撃が当たらない場所で、ボスが柱の横で止まる・休む間に導火線を割って岩を落とす。ボスの動きが違う。
+
+| ボス | 動き(予兆) | 倒し方の勘所 | 体力 |
+|---|---|---|---|
+| 2「大石蛙」(れんがの遺跡) | かがんで(赤い輪と「!」0.6 秒)から跳び、**自分の手前**に降りる。降りた時に地面が揺れ、同じ床に立っている自分に当たる(跳ぶか柱に乗ればよける)。降りたら 2 秒休む | 柱の上に立つと、蛙は柱の横(吊り岩の下)に降りて休む | 3 |
+| 3「大土竜」(石の洞窟) | 地上で休む → もぐって自分の足元へ進む(土の盛り上がりだけ見え、当たらない)→ 地面が揺れて(0.6 秒)から突き上げる。出たら 2 秒休む | 柱の上に居ると、柱の横(吊り岩の下)に出てくる | 3 |
+| 4「鉄の掘削機」(鉄の工場) | 床を往復し、前の壊せるマスは掘り抜く。金属・岩盤にぶつかると 0.8 秒止まる。同じ高さに自分が居ると光って(0.5 秒)止まってから左右へ撃つ | 止まる時間が短い。来るのを読んで、ぶつかる少し前に導火線を割る | 4 |
+
+ボスが壁・柱にぶつかる・降りる・突き上げるたびに、落とした岩と導火線は元に戻る。値は core/balance.gd の BOSS2_*・BOSS3_*・BOSS4_*。
+
 ## 区域 1「土の坑道」
 
 | 面 | 大きさ | 中身 |
@@ -73,7 +85,38 @@
 | 1-5 | 183 × 18 | まとめ: れんがの塊で walker 3 体をまとめて潰す、ガラスの橋と bat、土の段を登ると金属の棚の上の近道(れんがの隠し部屋に宝石)、armored・turret・bomber。宝石 5 |
 | ボス | 44 × 18 | 大岩虫(上) |
 
-面は前の面を出ると開き、ボスの面を出ると次の区域が開く(区域 2〜4 は Phase 4)。面の並びは `data/stages/areas.json`。
+## 区域 2「れんがの遺跡」・3「石の洞窟」・4「鉄の工場」
+
+どの区域も最初の面(x-1)は、ガラスの柱 2 段だけで支えた張り出しから始まる(柱を叩くと割れが広がり、張り出しが揺れてから落ちて walker 2 体をまとめて潰す)。
+
+| 面 | 大きさ | 中身 |
+|---|---|---|
+| 2-1 | 136 × 18 | れんがの門(中に宝石)・れんがの梁と walker・ガラスの床の下の宝石・金属の梁から下がる れんがの柱廊。宝石 4 |
+| 2-2 | 121 × 18 | 樽の倉(樽と れんがの壁、棚の上の bomber)・ガラスの導火線と樽・れんがの門・bomber。宝石 2 |
+| 2-3 | 108 × 18 | 吊った れんがの塊と walker 3 体・ガラスの橋と bat・れんがの柱の turret 2 つ。宝石 4 |
+| 2-4 | 138 × 18 | 低い金属の天井の bat・土の丘の digger・柱廊・turret・穴の armored を張り出しで潰す。宝石 2 |
+| 2-5 | 181 × 18 | まとめ: 柱廊・樽の倉・上と下の道(金属の棚の上の近道と隠し部屋)・turret・bomber。宝石 4 |
+| 2-B | 44 × 18 | 大石蛙(上) |
+| 3-1 | 126 × 18 | 石の壁(溜め叩き)・鍾乳石(床まで下りるガラスの柱に付いた石。柱を叩くと落ちて下の armored を潰す)・石の梁と walker・ガラスの橋と bat。宝石 3 |
+| 3-2 | 108 × 18 | bat の通路・石の壁・土の丘の digger・石の段の walker。宝石 4 |
+| 3-3 | 130 × 18 | 鍾乳石と armored・turret と穴の armored・石の壁・吊った石の塊と walker 3 体。宝石 2 |
+| 3-4 | 120 × 18 | 石の柱の turret 2 つ・ガラスの床・石の壁・digger の土。宝石 7 |
+| 3-5 | 171 × 18 | まとめ: 石の壁・鍾乳石・bat・上と下の道(石)・digger・bomber。宝石 5 |
+| 3-B | 44 × 18 | 大土竜(上) |
+| 4-1 | 138 × 18 | 鉄の骨組み(金属の台と れんがの箱の宝石)・ガラスの水槽(ガラスの柱が支える れんがの屋根と armored)・ガラスの導火線と樽。宝石 2 |
+| 4-2 | 130 × 18 | 水槽・樽の倉と bomber・ガラスの床・turret 2 つ。宝石 3 |
+| 4-3 | 140 × 18 | 骨組み・turret と穴の armored・水槽・鍾乳石と armored。宝石 1 |
+| 4-4 | 119 × 18 | 樽の倉・骨組み・石の柱の turret・bomber。宝石 2 |
+| 4-5 | 195 × 18 | まとめ: 骨組み・水槽・柱廊・上と下の道(れんが)・鍾乳石・bomber。宝石 3 |
+| 4-B | 44 × 18 | 鉄の掘削機(上) |
+
+面は前の面を出ると開き、ボスの面を出ると次の区域が開く。区域選択は 1 頁に 1 区域で、左右で区域を替える(閉じた区域も見られるが押せない)。面の並びは `data/stages/areas.json`。
+
+面は `tools/stagetxt.py` で文字の形にして直せる(`dump` で今の面を文字に、直して `build` で png と json に書き戻す。文字の表はファイルの頭)。面のエディターではない。区域 2〜4 の面とボスの部屋は `tools/stages/areas2_4.py` が部品(`tools/stages/segments.py`。区域 1 の区間と Phase 2 の 1-1 の切り出し)から組んで書く(組み直すと同じ物が出る)。区域 1 は Phase 3 で手直しした物なので、直す時は dump → build。
+
+## BGM
+
+区域ごとに 1 曲(1 土の坑道: 軽くはずむ / 2 れんがの遺跡: 鐘の謎めいた曲 / 3 石の洞窟: 遅く低い・しずく / 4 鉄の工場: 速い刻み)。`tools/gen_bgm.py` が Python の標準ライブラリだけで合成し(種を固定。何度回しても同じバイト列)、繰り返しの頭と尻は 0 から立ち上がり 0 へ下りる。WAV は git に入れず、`tools/gd.py` が test・export・run の前に無ければ作って取り込む。曲は面で鳴り、同じ区域の次の面ではつながったまま。タイトル・区域選択では鳴らさない。大きさは設定の音量に従う(曲だけの音量の設定は無い)。
 
 ### 面の作りの決まり(R-2 の判断「面の作りで避ける」)
 
@@ -85,7 +128,7 @@
 
 ## 設定と保存
 
-- 設定: 音量(0・25・50・75・100)・画面の揺れ(なし・半分・普通)・白く光る(入・切)・キーの割り当て(キーボード。同じキーは入れ替わる)。変えたらすぐ効いて保存される。
+- 設定: 音量(0・25・50・75・100。効果音と BGM の両方)・画面の揺れ(なし・半分・普通)・白く光る(入・切)・キーの割り当て(キーボード。同じキーは入れ替わる)。変えたらすぐ効いて保存される。
 - 保存: `%APPDATA%\Godot\app_userdata\RubbleRoute\save.json`(区域の解放・面ごとの一番の記録(評価が上、同じ評価なら時間が短い方)・集めた宝石・設定・キー)。読めない時は `save.broken.json` に退避して新しく始める。
 - 起動引数: `--shake=0`(画面を揺らさない)・`--shake=0.5`・`--flash=0`(白い光を出さない)。設定より先に効く。例: `RubbleRoute.exe -- --shake=0 --flash=0`
 
@@ -95,7 +138,7 @@
 |---|---|
 | Godot | 4.7.2(Windows の書き出しテンプレートも) |
 | Blender | 4.2 LTS(絵を作り直す時だけ) |
-| Python | 3.11 以上(効果音を作り直す時は標準ライブラリだけ。絵をシートにまとめる時は Pillow も) |
+| Python | 3.11 以上(効果音と BGM は標準ライブラリだけ。BGM はテストと書き出しの前に要る。絵をシートにまとめる時と面を文字で組む時は Pillow も) |
 
 Godot と Blender の場所は環境変数 `GODOT`・`BLENDER` で渡します(無ければ PATH の `godot`・`blender`)。どのコマンドも窓を出しません。
 
@@ -104,27 +147,32 @@ python tools/gd.py import     # 最初に 1 回(取り込み)
 python tools/gd.py test       # テスト(slow_fuzz は名前を渡した時だけ: python tools/gd.py test slow_fuzz。面ごとの 1 step の重さも出す)
 python tools/gd.py run res://tools/api_probe.gd   # 使う API 名がこの版の Godot にあるか(API_OK)
 python tools/gd.py run res://tools/check_stages.gd # 同梱の面が、面の検査と出口の検査(§9.8 の 1・2)を通るか(CHECK_OK)
-python tools/gd.py run res://tests/make_replay.gd # bot に 1-1 を遊ばせ、入力の記録 data/replays/1-1.json を作り直す
-python tools/subset_font.py   # 文言(core/strings.gd)を変えたら、同梱の字体を絞り直す(fonttools が要る)
+python tools/gd.py run res://tests/make_replay.gd # bot に各区域の最初の面とボスを遊ばせ、入力の記録 data/replays/<面>.json を作り直す(core か面を変えたら)
+python tools/gd.py run res://tests/bot_report.gd [2-1 ...] # bot に面を遊ばせ、通れたか・時間・当たった回数・倒した敵を 1 面 1 行で出す(面を作る時の下見)
+python tools/subset_font.py   # 文言(core/strings.gd)を変えたら、同梱の字体を絞り直す(fonttools が要る)。その後 python tools/gd.py import
 python tools/gd.py export     # build/RubbleRoute.exe を作る
-python tools/gd.py smoke      # 書き出した exe を窓なしで起動し、パッドとキーの入力でタイトル → 区域選択 → 1-1(記録を流す。途中で一時停止)→ 結果と進め、保存を確かめる(SMOKE_OK)
+python tools/gd.py smoke      # 書き出した exe を窓なしで起動し、パッドとキーの入力でタイトル → 区域選択 → 1-1(途中で一時停止)→ 結果 → 1-B → 区域選択の次の頁 → 2-1 → … → 4-B と進め、区域の解放・保存・曲を確かめる(SMOKE_OK)
 python tools/gd.py art        # Blender で描き出し(art_out/)、シートにまとめる(assets/sprites/)
 python tools/gen_sfx.py       # 仮の効果音を合成する(assets/sfx/。何度回しても同じバイト列)
+python tools/gen_bgm.py       # BGM 4 曲を合成する(assets/bgm/。git に入れない。--check で今のファイルと同じバイト列か見る)
+python tools/stagetxt.py dump data/stages/1/1.json 1-1.txt   # 面を文字の形に(build で書き戻す。Pillow が要る)
+python tools/stages/areas2_4.py   # 区域 2〜4 の面とボスの部屋を部品から組み直す(文字の形は build/stages_txt/ にも残る)
 ```
 
 ## 作り
 
 ```
 core/        画面に依存しないロジック。world.gd(1 面と step)・grid.gd(マス目)・support.gd(支え)・chunks.gd(揺れる・落ちる塊)・
-             player.gd・enemy_kinds.gd(敵 6 種)・stage_store.gd(面の読み込みと検査)・reach_check.gd(出口に届くか)・grade.gd(評価)・
+             player.gd・enemy_kinds.gd(敵 6 種とボス 4 体)・stage_store.gd(面の読み込みと検査)・reach_check.gd(出口に届くか)・grade.gd(評価)・
              rng.gd・balance.gd・strings.gd
 ui/          画面。main(画面の切り替え)・title・area_select・play(面。core の snapshot と events を描くだけ)・result・settings・pause・menu、
              stage_view・chunk_view・field_view・debris・fx・actor・sprites・kit
 save/        保存の読み書き(save_store.gd)
-audio/       効果音の再生
+audio/       効果音と BGM の再生(sfx.gd・bgm.gd)
 data/        面(stages/<区域>/<番号>.json と地形の png。1 px = 1 マス、色 = 材料。並びは stages/areas.json)と入力の記録(replays/)
 art_src/     Blender の台本(player.py・debris.py)と色の表(palette.py)
-tools/       gd.py(窓なしで回す入口)・art/(描き出しとシート)・gen_sfx.py・api_probe.gd・check_stages.gd(面の検査)
+tools/       gd.py(窓なしで回す入口)・art/(描き出しとシート)・gen_sfx.py・gen_bgm.py・stagetxt.py(面を文字で組む)・stages/(区域 2〜4 の面を組む)・api_probe.gd・
+             check_stages.gd(面の検査)・subset_font.py
 tests/       自前のテストランナー・bot・でたらめに壊す試験(fuzz)
 ```
 

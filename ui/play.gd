@@ -20,7 +20,7 @@ const SHEET_ANIMS := {"run": "run", "smash": "smash"}  # これ以外の動き(�
 # events → 鳴らす音(smash・tile_changed・chunk_land は下で別に決める)
 const SOUNDS := {"enemy_hit": "hit", "tile_broken": "break", "chunk_warn": "warn", "crush": "crush", "hurt": "hurt", "explode": "explode",
 	"shot": "shot", "throw": "throw", "enemy_warn": "tell", "gem": "gem", "checkpoint": "checkpoint", "enemy_block": "clank",
-	"boss_hit": "crush", "boss_bump": "land"}
+	"boss_hit": "crush", "boss_bump": "land", "boss_leap": "throw", "boss_dive": "break", "boss_emerge": "explode"}
 
 var world: World
 var stage_info: Dictionary = {}  # areas() の面 {id, path, boss}
@@ -44,6 +44,8 @@ var _acc := 0.0
 var _enemy_rects := {}
 var _charge_full := false
 var _note_until := 0  # チェックポイントの文字を出しておく時刻(ms)
+var _multi_until := 0  # まとめ(D-9)の文字を出しておく時刻(ms)
+var _multi_count := 0
 var _clear_at := -1  # 出口に着いた時刻(ms)
 var _sent := false
 
@@ -152,6 +154,9 @@ func _step(inp: Dictionary) -> void:
 			stage_view.load_dump(world.grid_dump())  # 地形を巻き戻した(FR-15)。全部を写し直す
 		elif type == "checkpoint":
 			_note_until = now + B.CHECKPOINT_NOTE_MS
+		elif type == "multi_crush":  # 崩れ 1 回で 2 体以上(D-9)。点は作らず表示だけ(2026-12-09 の決定)
+			_multi_until = now + B.MULTI_NOTE_MS
+			_multi_count = int(e["count"])
 		stage_view.apply(e)
 		fx.on_event(e, now, _enemy_rects)
 		_sound_and_debris(e)
@@ -186,12 +191,14 @@ func _draw_snapshot() -> void:
 	var p: Dictionary = snap["player"]
 	_enemy_rects.clear()
 	var boss_hp := -1
+	var boss_max := 0
 	for e: Dictionary in snap["enemies"]:
 		var ep: Vector2 = e["pos"]
 		var sz: Vector2 = B.ENEMY_SIZE[e["kind"]]
 		_enemy_rects[e["id"]] = Rect2(ep.x - sz.x / 2.0, ep.y - sz.y, sz.x, sz.y)
-		if str(e["kind"]).begins_with("boss_"):
+		if B.BOSS_HP.has(e["kind"]):
 			boss_hp = e["hp"]
+			boss_max = B.BOSS_HP[e["kind"]]
 	var full := int(p["charge"]) > B.CHARGE_TICKS
 	if full and not _charge_full:
 		_play("charge")
@@ -206,14 +213,14 @@ func _draw_snapshot() -> void:
 	var total: int = snap["gems_total"]
 	hud.text = S.HUD_STAGE % [stage_info.get("id", ""), p["hp"], B.PLAYER_HP, total - int(snap["gems_left"]), total, snap["tick"] * B.DT]
 	if boss_hp >= 0:
-		hud.text += "\n" + S.HUD_BOSS % [boss_hp, B.BOSS1_HP]
+		hud.text += "\n" + S.HUD_BOSS % [boss_hp, boss_max]
 	var now := Time.get_ticks_msec()
 	if world.state() == "down":
 		message.text = S.DOWN
 	elif world.state() == "clear":
 		message.text = S.CLEARED
 	else:
-		message.text = S.CHECKPOINT if now < _note_until else ""
+		message.text = S.MULTI_CRUSH % _multi_count if now < _multi_until else (S.CHECKPOINT if now < _note_until else "")
 	fx.update(now)
 	var view := get_viewport_rect().size
 	var t := float(B.TILE_PX)

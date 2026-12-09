@@ -1,4 +1,4 @@
-# でたらめに壊す試験を、区域 1 の全部の面(5 面とボス)で種 1〜SEEDS(AC-6・AC-7・AC-8・INV-6)。400 × 36 の 1000 回と面ごとの重さ(R-2・AC-10)は slow_fuzz.gd。
+# でたらめに壊す試験を、区域 1〜4 の全部の面(各 5 面とボス)で種 1〜SEEDS(AC-6・AC-7・AC-8・INV-6)。400 × 36 の 1000 回と面ごとの重さ(R-2・AC-10)は slow_fuzz.gd。
 # 時間はここでは見ない。決まりが 1 つでも破れたら、どの面のどの種かを出して落とす。
 extends "res://tests/suite.gd"
 
@@ -9,8 +9,11 @@ const HITS := 150
 const SEEDS := 20
 
 
-func test_fuzz_area1_every_stage() -> bool:
-	for s: Dictionary in StageStore.areas()[0]["stages"]:
+func test_fuzz_every_stage() -> bool:
+	var all: Array = []
+	for a: Dictionary in StageStore.areas():
+		all.append_array(a["stages"])
+	for s: Dictionary in all:
 		var stage: Dictionary = StageStore.load_stage(s["path"])["stage"]
 		var falls := 0
 		var max_flood := 0

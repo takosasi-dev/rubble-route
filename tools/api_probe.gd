@@ -31,7 +31,7 @@ const METHODS := {
 	"Camera2D": ["make_current"],
 	"TileMapLayer": ["set_cell", "erase_cell", "get_cell_source_id", "get_cell_atlas_coords", "get_used_cells",
 		"update_internals", "map_to_local", "local_to_map", "clear"],
-	"AudioStreamPlayer": ["play"],
+	"AudioStreamPlayer": ["play", "stop", "is_playing"],
 	"Control": ["add_theme_font_size_override", "add_theme_color_override", "add_theme_constant_override", "grab_focus", "has_focus", "release_focus"],
 	# Phase 2(チェックポイントの写し・面の一覧・物の形)
 	"Font": ["has_char"],
@@ -44,6 +44,8 @@ const METHODS := {
 	"InputEvent": ["is_action_pressed", "is_action_released", "is_action"],
 	"InputEventAction": ["set_action", "set_pressed"],
 	"ColorRect": ["set_color"],
+	# Phase 4(BGM: 読んだ WAV に繰り返しをコードで付ける)
+	"AudioStream": ["get_length"],
 }
 const PROPS := {
 	"AnimatedSprite2D": ["sprite_frames", "centered", "offset", "flip_h", "frame", "animation"],
@@ -60,7 +62,8 @@ const PROPS := {
 	"InputEventKey": ["physical_keycode"],
 	"InputEventJoypadButton": ["button_index"],
 	"InputEventJoypadMotion": ["axis", "axis_value"],
-	"AudioStreamPlayer": ["stream", "volume_db"],
+	"AudioStreamPlayer": ["stream", "volume_db", "playing"],
+	"AudioStreamWAV": ["loop_mode", "loop_begin", "loop_end", "mix_rate", "format", "stereo", "data"],
 	"CanvasItem": ["modulate"],
 	"Label": ["text", "horizontal_alignment", "size", "position"],
 	"Button": ["text", "disabled", "focus_mode", "alignment"],

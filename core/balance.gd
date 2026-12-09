@@ -63,6 +63,7 @@ const ENEMY_SIZE := {
 	"walker": Vector2(32, 36), "digger": Vector2(32, 30), "bat": Vector2(30, 22),
 	"turret": Vector2(30, 30), "armored": Vector2(34, 36), "bomber": Vector2(30, 40),
 	"boss_1": Vector2(118, 76),  # 3 マス弱 × 2 マス弱。吊り岩(下の端が床から 2 マス上)の下をくぐれる高さ
+	"boss_2": Vector2(110, 64), "boss_3": Vector2(110, 60), "boss_4": Vector2(118, 64),  # どれも吊り岩(3 マス)の下に収まる幅
 }
 # 叩いて倒れるまでの回数(溜め叩きは 2 回分)。無い種類は叩いても倒れない(turret は叩けない、armored は崩れでしか倒れない §9.9)
 const ENEMY_HP := {"walker": WALKER_HP, "digger": 1, "bat": 1, "bomber": 1}
@@ -98,6 +99,36 @@ const BOSS1_CHARGE_SPEED := 420.0
 const BOSS1_STUN_TICKS := 240  # 壁・柱にぶつかってふらつく長さ(2 秒)。この間に吊り岩を落とす
 const BOSS1_COOLDOWN_TICKS := 60  # ふらつきが明けてから、次の予兆までの最短
 
+# --- ボス 2〜4(区域 2〜4。担当の案、2026-12-09。どれも落ちてきた塊でだけ削れる。値は全部 仮) ---
+# ボス 2「大石蛙」(区域 2): かがんで(予兆)から、自分の手前を目がけて跳び、降りた時に地面を揺らす(同じ床に立っている自分に当たる)。降りたら休む
+const BOSS2_HP := 3
+const BOSS2_RANGE_CELLS := 20
+const BOSS2_RANGE_ROWS := 4  # 柱の上の自分も見る
+const BOSS2_TELEGRAPH_TICKS := 72  # かがむ長さ(予兆。0.6 秒)
+const BOSS2_JUMP_VY := 700.0  # 跳ぶ上向きの速さ(頂点は約 2 マス。吊り岩の下の端より低い)
+const BOSS2_JUMP_MAX_VX := 600.0
+const BOSS2_LAND_GAP_PX := 30.0  # 自分の手前のこれだけ離れた所に降りる(自分の上には降りない)
+const BOSS2_REST_TICKS := 240  # 降りてから休む長さ(2 秒)。この間に吊り岩を落とす
+const BOSS2_COOLDOWN_TICKS := 60
+const BOSS2_SHOCK_CELLS := 4  # 降りた時の地面の揺れが届く列の数(同じ床に立っている時だけ。跳ぶか柱に乗ればよける)
+# ボス 3「大土竜」(区域 3): 地上で休む → もぐって自分の足元へ → 地面が揺れて(予兆)から突き上げる
+const BOSS3_HP := 3
+const BOSS3_TELEGRAPH_TICKS := 72  # 地面が揺れる長さ(予兆。0.6 秒)
+const BOSS3_DIG_SPEED := 150.0  # 地中を進む速さ(px/s。走るより遅い)
+const BOSS3_UNDER_MIN_TICKS := 90  # もぐってから、出るまでの最短
+const BOSS3_REST_TICKS := 240  # 出てから地上で休む長さ(2 秒)
+const BOSS3_EMERGE_SEARCH_CELLS := 6  # 足元が地形でふさがっていれば、左右にこのマス数まで出られる所を探す
+# ボス 4「鉄の掘削機」(区域 4): 床を往復して壊せるマスを掘り抜き、金属・岩盤にぶつかると少し止まる。同じ高さに居ると、光って(予兆)から左右へ撃つ
+const BOSS4_HP := 4
+const BOSS4_SPEED := 140.0
+const BOSS4_STUN_TICKS := 96  # ぶつかって止まる長さ(0.8 秒。ボス 1〜3 より短い = 来るのを読んで先に導火線を割る)
+const BOSS4_TELEGRAPH_TICKS := 60  # 撃つ前に光る長さ(予兆。0.5 秒)
+const BOSS4_RANGE_CELLS := 14
+const BOSS4_RANGE_ROWS := 1
+const BOSS4_COOLDOWN_TICKS := 240
+const BOSS4_DRILL_DAMAGE := 2  # 前の壊せるマスに 1 回で入れる傷(溜め叩きと同じ。石も壊れる)
+const BOSS_HP := {"boss_1": BOSS1_HP, "boss_2": BOSS2_HP, "boss_3": BOSS3_HP, "boss_4": BOSS4_HP}
+
 # --- 樽(FR-6。仮) ---
 const BARREL_RADIUS_CELLS := 2  # 爆発の半径(マス。§9.11)
 const BARREL_W := 30.0
@@ -122,9 +153,11 @@ const WARN_JITTER_PX := 2.0  # 揺れている塊の震え
 const DEBRIS_PER_TILE := 6
 const DEBRIS_LIFETIME := 0.7
 const SFX_DB := -6.0
+const BGM_DB := -15.0  # BGM(区域ごとに 1 曲、Phase 4)は効果音の下に置く。仮
 const LAND_DB_PER_CELL := 0.3  # 着地の音を塊の大きさで大きくする(上限 LAND_DB_MAX)
 const LAND_DB_MAX := 6.0
 const CHECKPOINT_NOTE_MS := 1200  # 旗に触れた時の「チェックポイント」の文字を出しておく長さ
+const MULTI_NOTE_MS := 1200  # まとめ(崩れ 1 回で 2 体以上、D-9)の文字を出しておく長さ。点の 2 倍は作らない(2026-12-09 の決定)
 const SMOKE_STEPS_PER_FRAME := 2000  # --smoke は時計を待たずに進める
 const SMOKE_BOSS_STEPS_PER_FRAME := 30  # ボスの面は 1 フレームずつ描く(絵の道を通す)
 # --- 画面・保存・設定(Phase 3) ---
@@ -139,6 +172,7 @@ const CLEAR_WAIT_MS := 1500  # 出口に着いてから結果の画面に移る�
 const FADE_MS := 200
 const RESULT_INPUT_DELAY_MS := 600  # 結果の画面が出てから、ボタンを受けるまで(跳ぶの連打で押さない)
 const SMOKE_STAGE := "res://data/stages/1/1.json"
-const SMOKE_BOSS_STAGE := "res://data/stages/1/boss.json"
-const SMOKE_BOSS_REPLAY := "res://data/replays/1-B.json"
 const SMOKE_REPLAY := "res://data/replays/1-1.json"
+const SMOKE_REPLAY_DIR := "res://data/replays"  # <面の id>.json(bot の記録。tests/make_replay.gd が作る)
+# --smoke が順に遊ぶ面(各区域の最初の面とボス。区域 1 → 2 → 3 → 4 の解放と保存を通す)
+const SMOKE_STAGES := ["1-1", "1-B", "2-1", "2-B", "3-1", "3-B", "4-1", "4-B"]

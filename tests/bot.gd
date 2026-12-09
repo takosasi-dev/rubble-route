@@ -1,7 +1,7 @@
-# 区域 1 の面を通しで遊ぶ bot(入力の列を作る): 右へ歩き、前に倒せる敵か樽が居れば叩き、前のマスが壊せるなら叩く(石は溜め叩き)。塊が揺れて・落ちている間は待つ。
+# 面を通しで遊ぶ bot(入力の列を作る): 右へ歩き、前に倒せる敵か樽が居れば叩き、前のマスが壊せるなら叩く(石は溜め叩き)。塊が揺れて・落ちている間は待つ。
 # 進めなくなったら跳ぶ。最初のチェックポイントの後に 1 回だけ restart を長押しして、地形の巻き戻しを通す。倒れたら core が戻すのを待つ。
-# ボスの面(play_boss): 左の柱に乗って待ち、ボスが柱にぶつかってふらついたら、上を叩いて導火線を割り、吊り岩を落とす。倒したら右へ歩いて出口へ。
-# 押した入力は world.bits_from_input で記録し、tests/make_replay.gd が data/replays/1-1.json に書く。
+# ボスの面(play_boss。区域 1〜4 とも同じ形の部屋): 左の柱に乗って待ち、ボスが柱の横で止まって・休んで(stun)いたら、上を叩いて導火線を割り、吊り岩を落とす。
+# 倒したら右へ歩いて出口へ。押した入力は world.bits_from_input で記録し、tests/make_replay.gd が data/replays/<面>.json に書く。
 extends RefCounted
 
 const B := preload("res://core/balance.gd")
@@ -60,6 +60,7 @@ static func play(world: World, max_ticks: int) -> Dictionary:
 		inputs.append(inp)
 		for e: Dictionary in world.events():
 			e["tick"] = world.tick
+			e["at"] = world.player.pos / B.TILE_PX  # 下見(bot_report)で、どこで起きたかを見る
 			log.append(e)
 			if e["type"] == "tile_broken" and world.cp_index >= 0:
 				broke_after_cp = true
@@ -107,7 +108,8 @@ static func play_boss(world: World, max_ticks: int) -> Dictionary:
 				tap -= 1
 				inp["up"] = true
 				inp["smash"] = tap > 0
-			elif boss.stun > 0 and world.chunks.list.is_empty() and p.smash_cd == 0 and world.grid.mat(3, 9) == Grid.GLASS:
+			elif boss.stun > 0 and absf(boss.pos.x - 3.5 * t) < 4.0 * t and world.chunks.list.is_empty() and p.smash_cd == 0 \
+					and world.grid.mat(3, 9) == Grid.GLASS:  # ボスが柱の横(吊り岩の下)で止まって・休んでいる
 				tap = 2
 				inp["up"] = true
 				inp["smash"] = true
@@ -123,6 +125,7 @@ static func play_boss(world: World, max_ticks: int) -> Dictionary:
 		inputs.append(inp)
 		for e: Dictionary in world.events():
 			e["tick"] = world.tick
+			e["at"] = world.player.pos / B.TILE_PX  # 下見(bot_report)で、どこで起きたかを見る
 			log.append(e)
 		still = still + 1 if absf(world.player.pos.x - last_x) < 0.5 and inp["x"] != 0 else 0
 		last_x = world.player.pos.x

@@ -1,0 +1,29 @@
+{
+  "version": 1,
+  "id": "4-5",
+  "terrain": "5.png",
+  "player_start": [3, 13],
+  "exit": [191, 13],
+  "enemies": [
+    {"kind": "armored", "cell": [49, 11]},
+    {"kind": "walker", "cell": [32, 13]},
+    {"kind": "walker", "cell": [70, 13]},
+    {"kind": "walker", "cell": [78, 13]},
+    {"kind": "digger", "cell": [127, 13]},
+    {"kind": "armored", "cell": [151, 13]},
+    {"kind": "armored", "cell": [163, 13]},
+    {"kind": "bomber", "cell": [185, 13]}
+  ],
+  "barrels": [],
+  "gems": [
+    {"id": 1, "cell": [21, 9]},
+    {"id": 2, "cell": [117, 6]},
+    {"id": 3, "cell": [121, 10], "buried": true}
+  ],
+  "checkpoints": [
+    [10, 13],
+    [84, 13],
+    [146, 13]
+  ],
+  "grade": {"par_seconds": 240}
+}

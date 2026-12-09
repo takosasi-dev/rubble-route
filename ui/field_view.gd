@@ -64,6 +64,15 @@ func _draw() -> void:
 		fx.draw_flashes(self)
 
 
+## 箱に内接する楕円の点(塗り用)。
+static func _oval(r: Rect2) -> PackedVector2Array:
+	var pts := PackedVector2Array()
+	for k in 20:
+		var a := TAU * k / 20.0
+		pts.append(r.get_center() + Vector2(cos(a) * r.size.x / 2.0, sin(a) * r.size.y / 2.0))
+	return pts
+
+
 func _gem(p: Vector2, line: Color) -> void:
 	var s := B.GEM_BOX * 0.45
 	var pts := PackedVector2Array([p + Vector2(0, -s), p + Vector2(s * 0.8, 0), p + Vector2(0, s), p + Vector2(-s * 0.8, 0)])
@@ -79,7 +88,40 @@ func _enemy(e: Dictionary, line: Color, tick: int) -> void:
 	var f := float(e["facing"])
 	var body := Rect2(p.x - size.x / 2.0, p.y - size.y, size.x, size.y)
 	var col := Kit.color(kind)
+	if bool(e.get("under", false)):  # 地中の boss_3: 盛り上がった土だけ。予兆の間は揺れて赤い輪
+		var shake := sin(tick * 0.9) * 4.0 if int(e["tell"]) > 0 else 0.0
+		var base := Vector2(p.x + shake, p.y)
+		draw_colored_polygon(PackedVector2Array([base + Vector2(-size.x * 0.4, 0), base + Vector2(0, -16), base + Vector2(size.x * 0.4, 0)]), Kit.color("dirt"))
+		if int(e["tell"]) > 0:
+			draw_arc(base - Vector2(0, size.y / 2.0), size.x * 0.6, 0.0, TAU, 24, Kit.color("tell"), 3.0)
+		return
 	match kind:
+		"boss_2":  # 大きな蛙(形だけ)。かがむ間は低く、跳んでいる間は縦に伸びる。休む間は喉が膨らむ
+			var squash := 0.75 if int(e["tell"]) > 0 else (1.15 if bool(e["charging"]) else 1.0)
+			var h := size.y * squash
+			var b := Rect2(p.x - size.x / 2.0, p.y - h, size.x, h)
+			var pts := PackedVector2Array()
+			for k in 17:
+				var a := PI + PI * k / 16.0
+				pts.append(Vector2(b.get_center().x + cos(a) * b.size.x * 0.5, b.end.y + sin(a) * b.size.y))
+			draw_colored_polygon(pts, col)
+			draw_polyline(pts, line, 2.0)
+			for s: float in [-1.0, 1.0]:
+				draw_circle(Vector2(b.get_center().x + s * b.size.x * 0.22, b.position.y + 6.0), 9.0, Kit.color("boss_belly"))
+			if int(e["stun"]) > 0:
+				draw_circle(Vector2(b.get_center().x + f * b.size.x * 0.25, b.end.y - b.size.y * 0.3), 8.0 + sin(tick * 0.2) * 3.0, Kit.color("boss_belly"))
+		"boss_3":  # 大きな土竜(形だけ)。丸い体と前の爪
+			draw_colored_polygon(_oval(body), col)
+			var claw := Vector2(p.x + f * size.x * 0.5, p.y - 10.0)
+			for k in 3:
+				draw_line(claw + Vector2(0, -k * 7.0), claw + Vector2(f * 14.0, -k * 7.0 - 4.0), Kit.color("boss_belly"), 4.0)
+			draw_circle(Vector2(p.x + f * size.x * 0.45, p.y - size.y * 0.55), 6.0, Kit.color("boss_belly"))  # 鼻
+		"boss_4":  # 鉄の掘削機(形だけ)。箱の体・前の錐・下の履帯
+			draw_rect(Rect2(body.position + Vector2(0, size.y * 0.2), Vector2(size.x, size.y * 0.6)), col)
+			draw_rect(Rect2(body.position.x, body.end.y - size.y * 0.25, size.x, size.y * 0.25), Kit.color("line"))
+			var tip := Vector2(p.x + f * size.x * 0.5, p.y - size.y * 0.5)
+			var spin := 4.0 if (tick / 4) % 2 == 0 else -4.0
+			draw_colored_polygon(PackedVector2Array([tip + Vector2(0, -18), tip + Vector2(f * 30, spin), tip + Vector2(0, 18)]), Kit.color("metal"))
 		"bat":
 			var flap := 6.0 if (tick / 8) % 2 == 0 else -4.0
 			var c := body.get_center()
@@ -122,7 +164,7 @@ func _enemy(e: Dictionary, line: Color, tick: int) -> void:
 			draw_colored_polygon(PackedVector2Array([tip + Vector2(0, -8), tip + Vector2(f * 12, 0), tip + Vector2(0, 8)]), Kit.color("metal"))
 		_:
 			draw_rect(body, col)
-	if kind != "bat":
+	if kind != "bat" and kind != "boss_2" and kind != "boss_3":
 		draw_rect(body, line, false, 2.0)
 	var eye := Vector2(p.x + f * size.x * 0.22, p.y - size.y * 0.65)
 	draw_circle(eye, 4.0, Color.WHITE)

@@ -30,6 +30,96 @@
           "boss": true
         }
       ]
+    },
+    {
+      "id": 2,
+      "stages": [
+        {
+          "id": "2-1",
+          "path": "2/1.json"
+        },
+        {
+          "id": "2-2",
+          "path": "2/2.json"
+        },
+        {
+          "id": "2-3",
+          "path": "2/3.json"
+        },
+        {
+          "id": "2-4",
+          "path": "2/4.json"
+        },
+        {
+          "id": "2-5",
+          "path": "2/5.json"
+        },
+        {
+          "id": "2-B",
+          "path": "2/boss.json",
+          "boss": true
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "stages": [
+        {
+          "id": "3-1",
+          "path": "3/1.json"
+        },
+        {
+          "id": "3-2",
+          "path": "3/2.json"
+        },
+        {
+          "id": "3-3",
+          "path": "3/3.json"
+        },
+        {
+          "id": "3-4",
+          "path": "3/4.json"
+        },
+        {
+          "id": "3-5",
+          "path": "3/5.json"
+        },
+        {
+          "id": "3-B",
+          "path": "3/boss.json",
+          "boss": true
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "stages": [
+        {
+          "id": "4-1",
+          "path": "4/1.json"
+        },
+        {
+          "id": "4-2",
+          "path": "4/2.json"
+        },
+        {
+          "id": "4-3",
+          "path": "4/3.json"
+        },
+        {
+          "id": "4-4",
+          "path": "4/4.json"
+        },
+        {
+          "id": "4-5",
+          "path": "4/5.json"
+        },
+        {
+          "id": "4-B",
+          "path": "4/boss.json",
+          "boss": true
+        }
+      ]
     }
   ]
 }

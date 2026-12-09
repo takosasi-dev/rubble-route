@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "2-4",
+  "terrain": "4.png",
+  "player_start": [3, 13],
+  "exit": [134, 13],
+  "enemies": [
+    {"kind": "bat", "cell": [15, 9]},
+    {"kind": "bat", "cell": [24, 9]},
+    {"kind": "digger", "cell": [57, 12]},
+    {"kind": "turret", "cell": [98, 12], "facing": -1},
+    {"kind": "walker", "cell": [27, 13]},
+    {"kind": "walker", "cell": [66, 13]},
+    {"kind": "walker", "cell": [74, 13]},
+    {"kind": "armored", "cell": [119, 15]}
+  ],
+  "barrels": [],
+  "gems": [
+    {"id": 1, "cell": [20, 10]},
+    {"id": 2, "cell": [48, 12], "buried": true}
+  ],
+  "checkpoints": [
+    [36, 13],
+    [80, 13]
+  ],
+  "grade": {"par_seconds": 200}
+}

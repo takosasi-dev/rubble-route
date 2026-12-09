@@ -4,6 +4,7 @@
 extends "res://tests/suite.gd"
 
 const B := preload("res://core/balance.gd")
+const S := preload("res://core/strings.gd")
 const World := preload("res://core/world.gd")
 const SaveStore := preload("res://save/save_store.gd")
 const MainScene := preload("res://ui/main.tscn")
@@ -319,5 +320,65 @@ func test_unreadable_stage_goes_back_with_reason() -> bool:
 	ok(m.play == null and m.screen is AreaSelect, "読めない面は遊ばず区域選択へ戻る(§10)")
 	var texts: Array = m.screen.get_children().filter(func(c: Node) -> bool: return c is Label).map(func(l: Label) -> String: return l.text)
 	ok(texts.any(func(t: String) -> bool: return t.begins_with("面を読めない")), "理由を出す")
+	_free(m)
+	return true
+
+
+func _labels(c: Node) -> Array:
+	return c.get_children().filter(func(n: Node) -> bool: return n is Label).map(func(l: Label) -> String: return l.text)
+
+
+func test_area_select_pages_with_pad_and_keys() -> bool:
+	# 区域 1・2 が開いた保存: 開いている一番後ろの区域(2)の頁から。左右(十字キー・矢印)で頁を替え、閉じた区域は押せない
+	var m := _main()
+	m.store.data["areas"] = [1, 2]
+	m.show_area_select()
+	var a: AreaSelect = m.screen
+	eq(a.page, 1, "開いている一番後ろの区域の頁")
+	eq(a.focused_id(), "2-1", "区域 2 の最初の面にフォーカス")
+	ok(_labels(a).any(func(t: String) -> bool: return t.contains(S.AREA_NAMES[2])), "区域 2 の名前を出す")
+	_pad(JOY_BUTTON_DPAD_LEFT)
+	a = m.screen
+	eq(a.page, 0, "左で区域 1 の頁")
+	eq(a.focused_id(), "1-1", "区域 1 の開いた面にフォーカス")
+	_key(KEY_RIGHT)
+	_key(KEY_RIGHT)
+	eq(a.page, 2, "右 2 回で区域 3 の頁")
+	ok(a.buttons.all(func(b: Button) -> bool: return b.disabled), "閉じた区域の面は押せない")
+	ok(a.back_button.has_focus(), "押せる面が無ければ「戻る」にフォーカス")
+	ok(_labels(a).any(func(t: String) -> bool: return t.contains(S.AREA_LOCKED)), "閉じている事を出す")
+	eq(a.buttons[-1].text.contains(S.BOSS_NAMES[3]), true, "ボスの名前を出す")
+	_pad(JOY_BUTTON_DPAD_RIGHT)
+	_pad(JOY_BUTTON_DPAD_RIGHT)
+	eq(a.page, 0, "区域 4 の次は区域 1 へ回る")
+	# 左スティック: 倒している間に動きが何度来ても 1 頁だけ。戻してからもう一度倒すと次の頁
+	for v: float in [0.6, 0.8, 1.0, 0.0, 0.7, 0.9, 0.0]:
+		var mo := InputEventJoypadMotion.new()
+		mo.axis = JOY_AXIS_LEFT_X
+		mo.axis_value = v
+		(Engine.get_main_loop() as SceneTree).root.push_input(mo)
+	eq(a.page, 2, "スティックを 2 回倒すと 2 頁だけ進む")
+	_pad(JOY_BUTTON_B)
+	ok(m.screen is Title, "B でタイトルへ")
+	_free(m)
+	return true
+
+
+func test_last_boss_opens_nothing_and_says_all_done() -> bool:
+	# 4-B を出ても区域 5 は開かず(並びに無い)、「全部の区域を通った」と出る。結果の画面から区域選択へ戻ると区域 4 の頁
+	var m := _main()
+	var info: Dictionary = m.areas[3]["stages"][-1]
+	m.start_stage(info)
+	var w := World.new(StageStore.load_stage(info["path"])["stage"], 1)
+	m.play.feed = Bot.play_boss(w, 120 * 180)["inputs"]
+	for k in 200:
+		if m.play == null:
+			break
+		m.play._process(0.016)
+	ok(m.screen is Result, "4-B の結果の画面")
+	ok(not 5 in SaveStore.new(PATH).data["areas"], "区域 5 は開かない")
+	ok(_labels(m.screen).any(func(t: String) -> bool: return t.contains(S.RESULT_ALL)), "全部の区域を通ったと出る")
+	_pad(JOY_BUTTON_B)
+	ok(m.screen is AreaSelect and (m.screen as AreaSelect).page == 3, "区域選択の区域 4 の頁へ戻る")
 	_free(m)
 	return true

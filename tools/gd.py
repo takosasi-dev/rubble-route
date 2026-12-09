@@ -1,5 +1,6 @@
 """Godot と Blender を窓なしで回す入口(取り込み・テスト・書き出し・exe の smoke・絵の描き出し)。
 Godot の場所は環境変数 GODOT、Blender は BLENDER(無ければ PATH の godot / blender)。user:// は build/appdata に分ける。
+BGM の WAV(git に入れない)は、test・export・run の前に無ければ tools/gen_bgm.py で作り、Godot に取り込ませる。
 写し元: knock-chain の tools/gd.py(コミット 242bcba)。
 
     python tools/gd.py import
@@ -55,12 +56,30 @@ def godot(args: list[str], timeout: int = 600, need: bytes = b"") -> int:
     return _run([GODOT, "--headless", "--path", str(ROOT), *args], timeout, need)
 
 
+BGM = [ROOT / "assets" / "bgm" / f"area{n}.wav" for n in range(1, 5)]
+
+
+def ensure_bgm() -> int:
+    """BGM の WAV が無ければ作り、取り込み(.import)が無ければ Godot に取り込ませる(--script は新しいファイルを取り込まない)。"""
+    if not all(p.exists() for p in BGM):
+        code = _run([sys.executable, str(ROOT / "tools" / "gen_bgm.py")], 600)
+        if code != 0:
+            return code
+    if not all(Path(str(p) + ".import").exists() for p in BGM) or not (ROOT / ".godot" / "imported").exists():
+        return godot(["--import"])
+    return 0
+
+
 def main() -> int:
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     if len(sys.argv) < 2:
         print(__doc__)
         return 2
     cmd, rest = sys.argv[1], sys.argv[2:]
+    if cmd in ("test", "export", "run"):
+        code = ensure_bgm()
+        if code != 0:
+            return code
     if cmd == "import":
         return godot(["--import"])
     if cmd == "test":

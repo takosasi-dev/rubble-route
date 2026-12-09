@@ -1,12 +1,13 @@
 # 敵 6 種(仕様書 §9.9): walker 歩く / digger 土を掘って近づく / bat 飛ぶ / turret 壁に付いて撃つ / armored 歩く(崩れでしか倒れない)/ bomber 樽を投げる。
-# ボス boss_1(区域 1。案): 寄ってきて、予兆の後に突進し、壁か柱にぶつかると止まってふらつく。崩れでしか削れない(world)。
-# 位置 pos は足元の真ん中(px)。当たりは balance の ENEMY_SIZE(絵からは作らない)。撃つ・投げる・突進は、必ず予兆(TELEGRAPH)を出してから。
+# ボス(区域ごと。担当の案。どれも崩れでしか削れない world): boss_1 突進して壁・柱にぶつかりふらつく / boss_2 跳んで自分の手前に降り、地面を揺らして休む /
+# boss_3 地中にもぐって自分の足元へ進み、地面が揺れてから突き上げて休む / boss_4 床を往復し、壊せるマスは掘り抜き、金属・岩盤にぶつかると少し止まる。近いと横へ撃つ。
+# 位置 pos は足元の真ん中(px)。当たりは balance の ENEMY_SIZE(絵からは作らない)。撃つ・投げる・突進・跳ぶ・突き上げは、必ず予兆(TELEGRAPH)を出してから。
 # 倒す・当たる・潰すは world が決める。ここは動きと、world に頼む事(掘る・撃つ・投げる・ぶつかった)だけ。変数は値だけ(world._clone が写す)。
 extends RefCounted
 
 const B := preload("res://core/balance.gd")
 const Grid := preload("res://core/grid.gd")
-const KINDS := ["walker", "digger", "bat", "turret", "armored", "bomber", "boss_1"]
+const KINDS := ["walker", "digger", "bat", "turret", "armored", "bomber", "boss_1", "boss_2", "boss_3", "boss_4"]
 
 
 class Enemy:
@@ -25,8 +26,10 @@ class Enemy:
 	var tell := 0  # 予兆の残り(0 = 出していない)
 	var cooldown := 0
 	var dig := 0  # digger が前の土を掘っている長さ
-	var charging := false  # boss_1 が突進している
-	var stun := 0  # boss_1 がぶつかってふらついている残り
+	var charging := false  # boss_1 が突進している・boss_2 が跳んでいる
+	var stun := 0  # ボスがぶつかってふらついている・降りて休んでいる残り
+	var vx := 0.0  # boss_2 の跳ぶ横の速さ
+	var under := false  # boss_3 が地中に居る(見えない・当たらない・潰れない)
 
 	func size() -> Vector2:
 		return B.ENEMY_SIZE[kind]
@@ -49,11 +52,21 @@ class Enemy:
 	func is_boss() -> bool:
 		return kind.begins_with("boss_")
 
+	## 当たる・叩ける・潰れる(地中の boss_3 は偽)
+	func solid() -> bool:
+		return not under
+
 	## 1 tick。world に落ちて着地した(turret が壁を失って落ちた)時に true を返す。
 	func update(world: RefCounted) -> bool:
 		match kind:
 			"bat":
 				_fly(world)
+				return false
+			"boss_2":
+				_boss_2(world)
+				return false
+			"boss_3":
+				_boss_3(world)
 				return false
 			"turret":
 				if attached:
@@ -77,6 +90,8 @@ class Enemy:
 				_bomber(world)
 			"boss_1":
 				_boss_1(world)
+			"boss_4":
+				_boss_4(world)
 		return false
 
 	## 重さで落ちる。落ちていて着地した tick に true。
@@ -211,6 +226,139 @@ class Enemy:
 		if absf(pp.x - pos.x) > size().x / 2.0 and not world.collides(rect_at(ahead)):
 			pos = ahead
 
+	## boss_2(大石蛙): 跳んでいる間は横へ進み(壁で止まる)、降りたら world.boss_land(地面の揺れ・吊り岩の戻し)と BOSS2_REST_TICKS 休む。
+	## 休みが明けて BOSS2_COOLDOWN_TICKS の後、近ければ BOSS2_TELEGRAPH_TICKS かがんでから、自分の手前(BOSS2_LAND_GAP_PX)を目がけて跳ぶ。
+	func _boss_2(world: RefCounted) -> void:
+		cooldown = maxi(cooldown - 1, 0)
+		if charging:
+			var ahead := pos + Vector2(vx * B.DT, 0)
+			if world.collides(rect_at(ahead)):
+				vx = 0.0
+			else:
+				pos = ahead
+			_fall(world)
+			if grounded:
+				charging = false
+				vx = 0.0
+				stun = B.BOSS2_REST_TICKS
+				world.boss_land(self)
+			return
+		_fall(world)
+		if not grounded:
+			return
+		if stun > 0:
+			stun -= 1
+			if stun == 0:
+				cooldown = B.BOSS2_COOLDOWN_TICKS
+			return
+		if tell > 0:
+			tell -= 1
+			if tell == 0:
+				_leap(world)
+			return
+		var pp: Vector2 = world.player.pos
+		if absf(pp.x - pos.x) > 2.0:
+			facing = 1 if pp.x > pos.x else -1
+		if cooldown == 0 and _sees(world, B.BOSS2_RANGE_CELLS, B.BOSS2_RANGE_ROWS, false):
+			tell = B.BOSS2_TELEGRAPH_TICKS
+			world.enemy_warn(self)
+
+	## 自分の手前に降りるように跳ぶ(自分の上には降りない)。同じ高さに戻るまでの時間で横の速さを決める。
+	func _leap(world: RefCounted) -> void:
+		var pp: Vector2 = world.player.pos
+		var dir := 1 if pp.x > pos.x else -1
+		var target := pp.x - dir * (size().x / 2.0 + B.BOSS2_LAND_GAP_PX)
+		var flight := 2.0 * B.BOSS2_JUMP_VY / B.GRAVITY
+		vx = clampf((target - pos.x) / flight, -B.BOSS2_JUMP_MAX_VX, B.BOSS2_JUMP_MAX_VX)
+		facing = dir
+		vy = -B.BOSS2_JUMP_VY
+		grounded = false
+		charging = true
+		world.boss_event(self, "boss_leap")
+
+	## boss_3(大土竜): 地上で BOSS3_REST_TICKS 休む → もぐる(見えない・当たらない)→ 地中を自分の足元へ進む →
+	## 着いたら(もぐってから BOSS3_UNDER_MIN_TICKS 以上)、出られる所を選んで BOSS3_TELEGRAPH_TICKS 地面を揺らし → 突き上げて地上へ(その時に重なっていれば当たる)。
+	## 地中の間は高さを変えない(最初に置いた床の高さ)。
+	func _boss_3(world: RefCounted) -> void:
+		cooldown = maxi(cooldown - 1, 0)
+		if not under:
+			if stun > 0:
+				stun -= 1
+				return
+			under = true
+			cooldown = B.BOSS3_UNDER_MIN_TICKS
+			world.boss_event(self, "boss_dive")
+			return
+		if tell > 0:
+			tell -= 1
+			if tell == 0:
+				under = false
+				stun = B.BOSS3_REST_TICKS
+				world.boss_event(self, "boss_emerge")
+				world.boss_bump(self)  # 突き上げで地面が揺れ、吊り岩が戻る
+			return
+		if world.player.down or world.state() != "play":
+			return
+		var px: float = world.player.pos.x
+		var t := float(B.TILE_PX)
+		if absf(px - pos.x) > t / 2.0:
+			pos.x += clampf(px - pos.x, -B.BOSS3_DIG_SPEED * B.DT, B.BOSS3_DIG_SPEED * B.DT)
+			facing = 1 if px > pos.x else -1
+			return
+		if cooldown > 0:
+			return
+		# 出られる所: 自分の足元から左右へ半マスずつ(面の真ん中の側を先に)、地形に重ならない所(柱の上に居れば柱の内側の横)
+		var inward := 1 if px < world.grid.w * t / 2.0 else -1
+		for k in range(0, B.BOSS3_EMERGE_SEARCH_CELLS * 4 + 1):
+			var dx := (k + 1) / 2 * (t / 2.0) * (inward if k % 2 == 1 else -inward)
+			var p := Vector2(px + dx, pos.y)
+			if not world.collides(rect_at(p)):
+				pos = p
+				tell = B.BOSS3_TELEGRAPH_TICKS
+				world.enemy_warn(self)
+				return
+
+	## boss_4(鉄の掘削機): 床を往復する。前の壊せるマスは掘り抜き(world.drill)、金属・岩盤にぶつかると向きを変えて BOSS4_STUN_TICKS 止まる(world.boss_bump)。
+	## 近い(同じ高さ)と BOSS4_TELEGRAPH_TICKS 光って止まってから、左右へ 1 発ずつ撃つ。
+	func _boss_4(world: RefCounted) -> void:
+		cooldown = maxi(cooldown - 1, 0)
+		if stun > 0:
+			stun -= 1
+			return
+		if tell > 0:
+			tell -= 1
+			if tell == 0:
+				var c := pos - Vector2(0, size().y / 2.0)
+				for d: int in [-1, 1]:
+					world.spawn_shot(self, c + Vector2(d * size().x / 2.0, 0), Vector2(d * B.SHOT_SPEED, 0))
+				cooldown = B.BOSS4_COOLDOWN_TICKS
+			return
+		if cooldown == 0 and _sees(world, B.BOSS4_RANGE_CELLS, B.BOSS4_RANGE_ROWS, false):
+			tell = B.BOSS4_TELEGRAPH_TICKS
+			world.enemy_warn(self)
+			return
+		var ahead := pos + Vector2(facing * B.BOSS4_SPEED * B.DT, 0)
+		if not world.collides(rect_at(ahead)):
+			pos = ahead
+			return
+		var t := float(B.TILE_PX)
+		var ar := rect_at(ahead)
+		var fx := int(floorf(ar.position.x / t)) if facing < 0 else int(floorf((ar.end.x - 0.001) / t))  # 進もうとして重なった列
+		var cells: Array = []
+		var hard := false
+		for y in range(int(floorf((pos.y - size().y) / t)), int(floorf((pos.y - 1.0) / t)) + 1):
+			var m: int = world.mat_at(Vector2i(fx, y))
+			if Grid.breakable(m):
+				cells.append(Vector2i(fx, y))
+			elif m != Grid.EMPTY:
+				hard = true
+		if not cells.is_empty() and not hard:
+			world.drill(cells)
+		else:
+			facing = -facing
+			stun = B.BOSS4_STUN_TICKS
+			world.boss_bump(self)
+
 	## 自分が cols 列・rows 段の中に居るか(front_only なら向きの側だけ)。倒れている自分は見ない。
 	func _sees(world: RefCounted, cols: int, rows: int, front_only: bool) -> bool:
 		if world.player.down or world.state() != "play":
@@ -231,7 +379,9 @@ static func make(id: int, e: Dictionary) -> Enemy:
 	en.id = id
 	en.kind = e["kind"]
 	en.static_ = e.get("static", false)
-	en.hp = B.BOSS1_HP if en.kind == "boss_1" else B.ENEMY_HP.get(en.kind, 0)
+	en.hp = B.BOSS_HP.get(en.kind, B.ENEMY_HP.get(en.kind, 0))
+	if en.kind == "boss_3":
+		en.stun = B.BOSS3_REST_TICKS  # 最初は地上で休んでから、もぐる
 	en.pos = Vector2((cell.x + 0.5) * t, (cell.y + 1) * t)
 	if en.kind == "bat":
 		en.pos.y -= (t - en.size().y) / 2.0  # マスの真ん中に浮かぶ

@@ -3,6 +3,7 @@
 extends "res://tests/suite.gd"
 
 const B := preload("res://core/balance.gd")
+const S := preload("res://core/strings.gd")
 const Fx := preload("res://ui/fx.gd")
 const World := preload("res://core/world.gd")
 const Play := preload("res://ui/play.gd")
@@ -72,6 +73,20 @@ func test_main_scene_shake_zero_and_flash_off() -> bool:
 	ok(normal["debris"] > 0, "破片が出る")
 	eq(quiet["offsets"], 0, "揺れ 0 でカメラが動かない")
 	eq(quiet["flashes"], 0, "光を切ったら重ねない")
+	return true
+
+
+func test_multi_crush_shows_note() -> bool:
+	# まとめ(D-9)は点を変えず、文字を出すだけ(2026-12-09 の決定)
+	var play := _new_play()
+	play.world._events.append({"type": "multi_crush", "count": 3})
+	play._step({"x": 0, "up": false, "down": false, "jump": false, "smash": false})
+	play._draw_snapshot()
+	eq(play.message.text, S.MULTI_CRUSH % 3, "まとめの文字が出る")
+	play._multi_until = 0
+	play._draw_snapshot()
+	eq(play.message.text, "", "時間が過ぎると消える")
+	play.free()
 	return true
 
 

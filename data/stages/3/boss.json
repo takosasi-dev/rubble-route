@@ -1,0 +1,18 @@
+{
+  "version": 1,
+  "id": "3-B",
+  "terrain": "boss.png",
+  "player_start": [1, 13],
+  "exit": [40, 13],
+  "enemies": [
+    {"kind": "boss_3", "cell": [20, 13]}
+  ],
+  "barrels": [],
+  "gems": [],
+  "checkpoints": [],
+  "refill": [
+    [3, 4, 6, 9],
+    [33, 4, 36, 9]
+  ],
+  "grade": {"par_seconds": 120}
+}

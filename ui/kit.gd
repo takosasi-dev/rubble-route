@@ -33,6 +33,10 @@ const PALETTE := {
 	"tell": "#FF4040",
 	"boss_1": "#6E4B3A",
 	"boss_shell": "#A0897A",
+	"boss_2": "#5E8C4A",
+	"boss_3": "#6B5B4E",
+	"boss_4": "#4F5D6B",
+	"boss_belly": "#E8D9A8",
 }
 
 

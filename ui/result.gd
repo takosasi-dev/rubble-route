@@ -11,9 +11,9 @@ var buttons: Array[Button] = []
 var _accept_at := 0  # この時刻(ms)より前の決定は受けない(跳ぶの連打で押さない)
 
 
-## info は world.clear_info、rec は save_store.record_clear の答え、best は保存後の一番の記録。
+## info は world.clear_info、rec は save_store.record_clear の答え、best は保存後の一番の記録。end_note は区域の終わりの一言(区域の途中は空)。
 func build(stage_id: String, info: Dictionary, par: float, rec: Dictionary, best: Dictionary, has_next: bool, opened_area: int,
-		delay_ms: int = 0) -> void:
+		delay_ms: int = 0, end_note: String = "") -> void:
 	_accept_at = Time.get_ticks_msec() + delay_ms
 	size = Vector2(M.W, M.H)
 	M.backdrop(self)
@@ -26,8 +26,8 @@ func build(stage_id: String, info: Dictionary, par: float, rec: Dictionary, best
 		note = S.RESULT_NEW_BEST
 	if opened_area > 0:
 		note += ("   " if note != "" else "") + S.RESULT_AREA_OPEN % opened_area
-	if not has_next:
-		note += ("\n" if note != "" else "") + S.RESULT_LAST
+	if end_note != "":
+		note += ("\n" if note != "" else "") + end_note
 	add_child(M.place(M.label(note, 24, M.C_TEXT), 0, 345, M.W, 70))
 	var items: Array = ([S.B_NEXT] if has_next else []) + [S.B_AGAIN, S.B_AREA]
 	var whats: Array = (["next"] if has_next else []) + ["again", "area"]

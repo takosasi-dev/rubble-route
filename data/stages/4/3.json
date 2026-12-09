@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "id": "4-3",
+  "terrain": "3.png",
+  "player_start": [3, 13],
+  "exit": [136, 13],
+  "enemies": [
+    {"kind": "armored", "cell": [89, 11]},
+    {"kind": "turret", "cell": [46, 12], "facing": -1},
+    {"kind": "walker", "cell": [32, 13]},
+    {"kind": "armored", "cell": [111, 13]},
+    {"kind": "armored", "cell": [123, 13]},
+    {"kind": "armored", "cell": [67, 15]}
+  ],
+  "barrels": [],
+  "gems": [
+    {"id": 1, "cell": [21, 9]}
+  ],
+  "checkpoints": [
+    [10, 13],
+    [106, 13]
+  ],
+  "grade": {"par_seconds": 200}
+}

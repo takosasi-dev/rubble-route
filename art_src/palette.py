@@ -31,4 +31,8 @@ PALETTE = {
     "tell": "#FF4040",  # 撃つ・投げる前の予兆(形だけ。Phase 2)
     "boss_1": "#6E4B3A",  # ボス 1(形だけ。Phase 3)
     "boss_shell": "#A0897A",  # ボス 1 の背の殻
+    "boss_2": "#5E8C4A",  # ボス 2 大石蛙(形だけ。Phase 4)
+    "boss_3": "#6B5B4E",  # ボス 3 大土竜(形だけ。Phase 4)
+    "boss_4": "#4F5D6B",  # ボス 4 鉄の掘削機(形だけ。Phase 4)
+    "boss_belly": "#E8D9A8",  # ボス 2・3 の目・腹・爪
 }
